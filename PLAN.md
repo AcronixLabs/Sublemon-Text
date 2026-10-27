@@ -114,14 +114,14 @@ This is a staged plan. Each milestone should leave a runnable, coherent applicat
 
 ## Release packaging
 
-- CI now includes a macOS 15 job to cross-build universal Apple Silicon and Intel binaries, assemble an unsigned `.app`, and package it as a compressed `.dmg`. The artifact is uploaded on branch builds and added to tagged GitHub releases after all platform jobs pass. This is configured but has not yet been built on a macOS runner.
+- CI now includes a macOS 15 job to cross-build universal Apple Silicon and Intel binaries, assemble an unsigned `.app`, and package it as a compressed `.dmg`. Run `39469058352` built and uploaded the artifact successfully; runtime behavior still needs checking on an actual Mac. Tagged release publishing remains blocked by the Arch job failure.
 
 Native x86_64 package builds are described by the GitHub Actions workflow: Arch, Debian, RPM, and Windows. Successful artifacts are attached to each workflow run; publishing a versioned GitHub Release remains a separate version/tag operation.
 | 7. Projects/persistence | In progress | Open-folder and multi-root import are available. `.sublemon.json` persists project roots. New app state stores recent projects; first run shows Welcome and later runs reopen the latest valid project. |
 | 8. Tasks/Git/LSP | In progress | The app starts its own stdio JSON-RPC language service for an open project. It skips files over 512 KiB to avoid competing with large-file editing. Build tasks, Git, semantic analysis, unopened-file indexing, code actions, rename, and richer diagnostics remain. No external language-server or editor-plugin ecosystem is launched. |
 | 9. Extensibility/config | Planned | No editor package archive compatibility is included. Design Sublemon-native settings and extension interfaces independently. |
 | 10. Reliability/performance | In progress | File reads moved to a worker, duplicate saved text and duplicate open-time hashing were removed, large-file syntax/wrapping and eager gutter painting were reduced. Need repeatable large-file benchmarks and a viewport-based text buffer to address egui's remaining full-document layout cost. |
-| 11. Packaging/release | Not started | |
+| 11. Packaging/release | In progress | A local arm64 APK is staged in `Releases/`; its native library and v1 JAR signature were checked, but it has not been installed on a device. CI is configured for a separate unsigned APK. Android uses app-private saves and still has no system document picker. |
 
 ## References
 

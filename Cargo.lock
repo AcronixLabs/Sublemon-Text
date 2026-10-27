@@ -2941,6 +2941,7 @@ dependencies = [
  "image",
  "rfd",
  "serde_json",
+ "winit",
 ]
 
 [[package]]

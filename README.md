@@ -28,7 +28,7 @@ Language completions appear as muted inline text at the caret. Press **Tab** to 
 
 ## Platform release builds
 
-The `Release builds` GitHub Actions workflow builds x86_64 Arch (`.pkg.tar.zst`), Debian (`.deb`), RPM (`.rpm`), and Windows (`.zip`) artifacts on native runners when changes are pushed to `main` or a `v*` tag. Arch packaging metadata is in `PKGBUILD`; Debian and RPM metadata are in `Cargo.toml`. Release artifacts are attached to the workflow run.
+The `Release builds` GitHub Actions workflow builds x86_64 Arch (`.pkg.tar.zst`), Debian (`.deb`), RPM (`.rpm`), Windows (`.zip`), universal unsigned macOS (`.dmg`), and Android arm64 APK artifacts on native or cross-compilation runners when changes are pushed to `main` or a `v*` tag. The Android workflow artifact is unsigned. A locally staged arm64 APK is available at `Releases/Sublemon-0.01-android-arm64.apk`; it is signed with a one-off self-signed debug certificate and has not been installed on a device. Android opens a new document in private app storage and does not yet have Android's system document picker integration. Arch packaging metadata is in `packaging/arch`; Debian and RPM metadata are in `Cargo.toml`. CI release artifacts are attached to successful workflow runs.
 
 ## Syntax highlighting
 

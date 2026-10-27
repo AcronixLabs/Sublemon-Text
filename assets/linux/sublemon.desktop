@@ -5,5 +5,5 @@ Comment=A clean-room Rust text editor
 Exec=sublemon %F
 Icon=sublemon
 Terminal=false
-Categories=Development;TextEditor;
+Categories=Development;TextEditor;Sublime;Text;Open;Source;FOSS;
 MimeType=text/plain;

@@ -147,9 +147,36 @@ jobs:
           path: dist/Sublemon-0.01-universal-unsigned.dmg
           if-no-files-found: error
 
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK and SDK platform
+        run: |
+          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --locked
+      - name: Build Android APK
+        run: |
+          cargo apk build --release --target aarch64-linux-android --lib
+          mkdir -p dist
+          apk=$(find target -type f -name '*.apk' -print -quit)
+          test -n "$apk"
+          cp "$apk" dist/Sublemon-0.01-android-arm64-unsigned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sublemon-android-arm64
+          path: dist/Sublemon-0.01-android-arm64-unsigned.apk
+          if-no-files-found: error
+
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [arch, deb-rpm, windows, macos]
+    needs: [arch, deb-rpm, windows, macos, android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -160,7 +187,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mapfile -t assets < <(find dist -type f \( -name '*.deb' -o -name '*.pkg.tar.zst' -o -name '*.rpm' -o -name '*.exe' -o -name '*.zip' -o -name '*.dmg' \) -print | sort)
+          mapfile -t assets < <(find dist -type f \( -name '*.deb' -o -name '*.pkg.tar.zst' -o -name '*.rpm' -o -name '*.exe' -o -name '*.zip' -o -name '*.dmg' -o -name '*.apk' \) -print | sort)
           if (( ${#assets[@]} == 0 )); then
             echo 'No release assets were produced.' >&2
             exit 1

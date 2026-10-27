@@ -54,6 +54,55 @@ Remaining performance limitation: egui's built-in multiline `TextEdit` still lay
 This worktree contains broad, intentional deletions of the previously vendored syntax package tree and importer alongside source, dependency, documentation, welcome-state, and LSP edits. Preserve these changes. Do not reset or broadly restore the worktree. `.sublemon.json` is an existing untracked project settings file; inspect before editing it.
 # Release script
 
+## Android APK built (2026-10-27)
+
+- Local artifact: `Releases/Sublemon-0.01-android-arm64.apk`.
+- The arm64 native library was compiled for Android API 23, added under
+  `lib/arm64-v8a/`, and packaged with the generated Android manifest and
+  launcher resources. `unzip -t` passed; `jarsigner -verify` reports a valid
+  v1 signature.
+- It uses a one-off self-signed debug certificate kept outside the repository;
+  the keystore is not part of the commit. This APK is not suitable for store
+  publishing or future in-place upgrades. The separate CI workflow still emits
+  an unsigned APK and has not yet run successfully.
+- ADB could not start in this container, so installation and runtime behavior
+  have not been verified. The app currently opens `Untitled.txt` in private
+  storage and lacks Android system file open/save integration.
+- `cargo check --offline --all-targets`, formatting, workflow YAML parsing,
+  archive integrity, and signature verification passed. No tests were run.
+
+## Project specification (2026-10-25)
+
+- `PROJECT_SPEC.md` is now the detailed source-of-truth overview for the
+  product scope, current architecture and features, limitations, release
+  packaging, Android status, and next priorities.
+- At that date the Android local build had not run. The 2026-10-27 entry above
+  records the APK packaged and inspected since then.
+
+## Android build path (2026-10-20)
+
+- Android NativeActivity entry point: `src/lib.rs`; package config and arm64
+  target: `Cargo.toml`; CI job: `.github/workflows/release-builds.yml`.
+- CI produces `Sublemon-0.01-android-arm64-unsigned.apk` and the tag publish
+  job includes APK assets. The APK is not signed for distribution.
+- Current Android app starts a new `Untitled.txt` in app-private storage.
+  Android system document picker integration is still missing, so users cannot
+  import/export arbitrary files through the mobile UI yet.
+- Only host `cargo check --offline --all-targets` has passed. No Android target,
+  SDK, or NDK is installed locally; the APK job must pass in CI and the APK
+  must be installed and exercised on a device/emulator before calling Android
+  support verified.
+
+## Release notes update (2026-10-20)
+
+- `RELEASE_NOTES.md` now contains the draft v0.01 release description, staged
+  artifact list, and known limitations.
+- It accurately states that Arch is missing because the latest CI Arch job
+  failed, and that the staged `Releases/` files do not establish a published
+  GitHub Release.
+- Keep package version labels as currently built (`0.1.0`) unless package
+  metadata and artifacts are deliberately rebuilt for version `0.01`.
+
 - `release.sh` pushes the current clean branch and `v0.01` (override with
   `RELEASE_VERSION=...`) over the configured HTTPS Git remote, then waits for
   the public GitHub release page to appear. It performs no local builds.
@@ -67,6 +116,6 @@ This worktree contains broad, intentional deletions of the previously vendored s
 
 ## macOS DMG and Save picker
 
-- `.github/workflows/release-builds.yml` now has a macOS 15 job that cross-builds universal Apple Silicon and Intel binaries, assembles an unsigned `.app`, and creates a compressed unsigned DMG. The artifact is uploaded by CI and included in tagged releases. It has not yet been exercised on a macOS runner.
+- `.github/workflows/release-builds.yml` now has a macOS 15 job that cross-builds universal Apple Silicon and Intel binaries, assembles an unsigned `.app`, and creates a compressed unsigned DMG. Run `39469058352` succeeded and uploaded artifact `sublemon-macos-universal-unsigned`; download it at https://github.com/AcronixLabs/Sublemon-Text/actions/runs/39469058352. The release job was skipped because the Arch job failed. Runtime behavior still needs checking on a Mac.
 - Save and Save As now open the native save picker. The picker starts in the current file's parent directory and preselects its name; Ctrl+S/Command+S and the close-confirmation Save action use it too. Selecting the current path uses the document's normal external-change guard.
-- No local macOS/DMG build is possible on this Linux host; rely on the hosted macOS runner and inspect its uploaded artifact before claiming success.
+- No local macOS/DMG build is possible on this Linux host. CI created the artifact, but it has not been launched on a Mac.

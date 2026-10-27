@@ -1,5 +1,59 @@
 # Session log
 
+## 2026-10-27 — Package a local Android arm64 APK
+
+- Completed an Android arm64 Rust shared-library build. The first cross-build
+  exposed that `rfd` has no Android implementation; moved that dependency to
+  non-Android targets while keeping Android picker calls unavailable.
+- Finished the APK from the generated Android manifest/resources and
+  `libsublemon.so` under `lib/arm64-v8a/`. Staged it at
+  `Releases/Sublemon-0.01-android-arm64.apk` and signed it with a one-off
+  self-signed debug certificate outside the repository.
+- `readelf` confirmed the ELF is AArch64 and exports `android_main` plus
+  `ANativeActivity_onCreate`. `unzip -t` passed and `jarsigner -verify` reported
+  a valid v1 signature. The signing key is not included; this package is not
+  suitable for Play Store distribution or upgrades from a later build with a
+  different key.
+- `cargo fmt`, `cargo check --offline --all-targets`, `git diff --check`, and
+  workflow YAML parsing passed. ADB could not start in the container, so no
+  install or device launch was possible. No tests were run.
+- Updated README, release notes, PROJECT_SPEC, PLAN, and HANDOFF to reflect the
+  locally built artifact and remaining Android limitations.
+
+## 2026-10-25 — Write the project specification
+
+- Added `PROJECT_SPEC.md` as a detailed current-state description of Sublemon's
+  goals, clean-room requirements, architecture, UI, editing/model behavior,
+  syntax and local LSP, performance limits, platform packaging, Android gaps,
+  verification expectations, and current priorities.
+- Rechecked Android tooling: the Rust arm64 target is installed, but the SDK,
+  NDK, and `cargo-apk` are still absent. No APK build output was produced.
+- No tests were run; this was documentation and environment inspection.
+
+## 2026-10-20 — Add Android arm64 APK release path
+
+- Added an Android NativeActivity entry point, Android-specific app startup in
+  private storage, `cargo-apk` package metadata, and the supplied app icon as
+  Android mipmap resources.
+- Added an arm64 APK job to the release workflow and included APKs in the
+  tagged-release asset collection. APKs are currently unsigned. Android system
+  file/folder picker support is not implemented; Save writes the initial
+  document to app-private `Untitled.txt`.
+- Updated README, release notes, and PLAN with the current Android scope and
+  unverified build status.
+- `cargo fmt` and `cargo check --offline --all-targets` passed for the host.
+  This environment has no Android Rust target, SDK, or NDK installed, so no APK
+  was built and no Android runtime/device check was performed.
+
+## 2026-10-20 — Draft 0.01 release notes
+
+- Added `RELEASE_NOTES.md` describing the current editor features, available
+  staged Debian, RPM, Windows, and unsigned macOS artifacts, and known
+  limitations.
+- Explicitly noted that the latest Arch CI job failed and the staged files do
+  not mean a GitHub Release has been published.
+- No tests or builds were run; this was a documentation-only change.
+
 ## 2026-10-14 — Move the native UI from egui to Floem
 
 - Replaced the active eframe/egui dependency with Floem 0.2 and launched a new Floem frontend from `src/main.rs`.
@@ -86,4 +140,8 @@
   open the platform's native save dialog. Existing file path/name are used as
   the dialog defaults, and saving back to that same path keeps the disk-change
   check.
-- No macOS build has run yet; the workflow needs a hosted macOS runner.
+- `cargo check --offline --bin sublemon` and workflow YAML parsing passed.
+- Pushed commit `c6e2f0b`; macOS Actions run `39469058352` succeeded and uploaded
+  the universal unsigned DMG as `sublemon-macos-universal-unsigned`. The Arch
+  package job failed, so the release-publishing job was skipped. No macOS GUI
+  runtime test has been performed.

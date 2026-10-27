@@ -66,6 +66,44 @@ enum EditCommand {
 
 type TreeIcon = String;
 
+fn pick_file() -> Option<PathBuf> {
+    #[cfg(not(target_os = "android"))]
+    {
+        rfd::FileDialog::new().pick_file()
+    }
+    #[cfg(target_os = "android")]
+    {
+        None
+    }
+}
+
+fn pick_folder() -> Option<PathBuf> {
+    #[cfg(not(target_os = "android"))]
+    {
+        rfd::FileDialog::new().pick_folder()
+    }
+    #[cfg(target_os = "android")]
+    {
+        None
+    }
+}
+
+fn save_file_dialog(directory: Option<&Path>, name: &str) -> Option<PathBuf> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let mut picker = rfd::FileDialog::new().set_file_name(name);
+        if let Some(directory) = directory {
+            picker = picker.set_directory(directory);
+        }
+        picker.save_file()
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = (directory, name);
+        None
+    }
+}
+
 #[derive(Clone, Copy)]
 enum LspNavigationKind {
     Definition,
@@ -250,6 +288,16 @@ impl Default for SublemonApp {
 }
 
 impl SublemonApp {
+    #[cfg(target_os = "android")]
+    pub fn android_new_document(storage_dir: PathBuf) -> Self {
+        let mut app = Self::default();
+        app.welcome_screen = false;
+        if let Some(document) = app.documents.first_mut() {
+            document.path = Some(storage_dir.join("Untitled.txt"));
+        }
+        app
+    }
+
     fn new_document(&mut self) {
         self.welcome_screen = false;
         self.documents.push(Document::untitled());
@@ -1012,26 +1060,32 @@ impl SublemonApp {
 
     fn save_active(&mut self) {
         let index = self.active_document;
-        let document = &self.documents[index];
-        let mut picker = rfd::FileDialog::new();
-        if let Some(path) = document.path.as_deref() {
-            if let Some(parent) = path.parent() {
-                picker = picker.set_directory(parent);
-            }
-            if let Some(name) = path.file_name() {
-                picker = picker.set_file_name(name.to_string_lossy().into_owned());
-            }
-        } else {
-            picker = picker.set_file_name(&document.title(index + 1));
+        #[cfg(target_os = "android")]
+        {
+            let result = self.documents[index].save();
+            self.set_save_result(result);
+            return;
         }
 
-        if let Some(path) = picker.save_file() {
-            let result = if self.documents[index].path.as_deref() == Some(path.as_path()) {
-                self.documents[index].save()
-            } else {
-                self.documents[index].save_as(&path)
-            };
-            self.set_save_result(result);
+        #[cfg(not(target_os = "android"))]
+        {
+            let document = &self.documents[index];
+            let directory = document.path.as_deref().and_then(Path::parent);
+            let name = document
+                .path
+                .as_deref()
+                .and_then(Path::file_name)
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| document.title(index + 1));
+
+            if let Some(path) = save_file_dialog(directory, &name) {
+                let result = if self.documents[index].path.as_deref() == Some(path.as_path()) {
+                    self.documents[index].save()
+                } else {
+                    self.documents[index].save_as(&path)
+                };
+                self.set_save_result(result);
+            }
         }
     }
 
@@ -1133,13 +1187,13 @@ impl eframe::App for SublemonApp {
                     }
                     ui.menu_button("Open", |ui| {
                         if ui.button("File…").clicked() {
-                            if let Some(path) = rfd::FileDialog::new().pick_file() {
+                            if let Some(path) = pick_file() {
                                 self.open_path(path);
                             }
                             ui.close();
                         }
                         if ui.button("Folder…").clicked() {
-                            if let Some(path) = rfd::FileDialog::new().pick_folder() {
+                            if let Some(path) = pick_folder() {
                                 self.open_folder(path);
                             }
                             ui.close();
@@ -1373,12 +1427,12 @@ impl eframe::App for SublemonApp {
                         ui.label("A focused workspace for your code.");
                         ui.add_space(22.0);
                         if ui.button("Open Project…").clicked()
-                            && let Some(path) = rfd::FileDialog::new().pick_folder()
+                            && let Some(path) = pick_folder()
                         {
                             self.open_folder(path);
                         }
                         if ui.button("Open File…").clicked()
-                            && let Some(path) = rfd::FileDialog::new().pick_file()
+                            && let Some(path) = pick_file()
                         {
                             self.open_path(path);
                         }
