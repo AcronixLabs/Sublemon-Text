@@ -1,5 +1,4 @@
 #![deny(unsafe_code)]
-#![cfg(target_os = "android")]
 
 mod app;
 mod app_state;
@@ -7,7 +6,9 @@ mod document;
 mod editor_metrics;
 mod lsp;
 mod lsp_server;
+mod omarchy_theme;
 mod syntax;
+mod terminal;
 
 #[cfg(target_os = "android")]
 // Android's NativeActivity loader requires this exported entry-point symbol.

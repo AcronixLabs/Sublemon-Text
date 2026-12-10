@@ -2,7 +2,9 @@ use crate::app_state::AppState;
 use crate::document::Document;
 use crate::editor_metrics::LineMetrics;
 use crate::lsp::{LspClient, offset_from_position, uri_to_path};
+use crate::omarchy_theme::{OmarchyThemeManager, SublemonTheme};
 use crate::syntax::FAST_TEXT_PATH_LIMIT;
+use crate::terminal::TerminalWidget;
 use eframe::egui;
 use std::{
     collections::{HashMap, HashSet},
@@ -237,6 +239,12 @@ pub struct SublemonApp {
     lsp_documents_opened: bool,
     lsp_diagnostic_count: usize,
     lsp_diagnostics: HashMap<String, Vec<String>>,
+    // Omarchy theme integration
+    omarchy_theme_manager: OmarchyThemeManager,
+    current_theme: SublemonTheme,
+    // Terminal
+    terminal_visible: bool,
+    terminal: Option<TerminalWidget>,
 }
 
 #[derive(Clone, Copy)]
@@ -274,6 +282,8 @@ impl Default for SublemonApp {
             documents.push(Document::untitled());
         }
         let expanded_folders = workspace_roots.iter().cloned().collect();
+        let omarchy_theme_manager = OmarchyThemeManager::new();
+        let current_theme = omarchy_theme_manager.get_theme();
         Self {
             welcome_screen: workspace_roots.is_empty(),
             app_state,
@@ -319,6 +329,10 @@ impl Default for SublemonApp {
             lsp_documents_opened: false,
             lsp_diagnostic_count: 0,
             lsp_diagnostics: HashMap::new(),
+            omarchy_theme_manager,
+            current_theme,
+            terminal_visible: false,
+            terminal: None,
         }
     }
 }
@@ -364,7 +378,7 @@ impl SublemonApp {
         texture
     }
 
-    fn show_tabs(&mut self, ui: &mut egui::Ui, colors: ThemeColors) {
+    fn show_tabs(&mut self, ui: &mut egui::Ui, colors: &SublemonTheme) {
         let tab_bar_height = 34.0;
         egui::Frame::new()
             .fill(colors.tab_inactive)
@@ -490,7 +504,7 @@ impl SublemonApp {
         ui.separator();
     }
 
-    fn show_folder_row(&mut self, ui: &mut egui::Ui, path: &Path, depth: usize, colors: ThemeColors) {
+    fn show_folder_row(&mut self, ui: &mut egui::Ui, path: &Path, depth: usize, colors: &SublemonTheme) {
         let is_directory = path.is_dir();
         let expanded = self.expanded_folders.contains(path);
         let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -1324,8 +1338,11 @@ impl eframe::App for SublemonApp {
                 self.completion_anchor = None;
             }
         }
-        let colors = ThemeColors::new(self.light_theme);
-        apply_editor_style(ui.ctx(), colors);
+
+        // Update theme from Omarchy
+        self.current_theme = self.omarchy_theme_manager.get_theme();
+        apply_editor_style(ui.ctx(), &self.current_theme);
+        let colors = self.current_theme.clone();
 
         egui::Panel::top("main_menu")
             .frame(egui::Frame::new().fill(colors.ui).stroke(egui::Stroke::new(1.0, colors.border)))
@@ -1419,6 +1436,7 @@ impl eframe::App for SublemonApp {
                     ui.style_mut().visuals.button_frame = false;
                     ui.checkbox(&mut self.sidebar_visible, "Show Sidebar");
                     ui.checkbox(&mut self.status_bar_visible, "Show Status Bar");
+                    ui.checkbox(&mut self.terminal_visible, "Show Terminal");
                     ui.separator();
                     ui.checkbox(&mut self.word_wrap, "Word Wrap");
                     ui.checkbox(&mut self.light_theme, "Light Theme");
@@ -1592,6 +1610,42 @@ impl eframe::App for SublemonApp {
                 });
         }
 
+        // Terminal panel at bottom
+        if self.terminal_visible && !self.welcome_screen {
+            // Initialize terminal if not already created
+            if self.terminal.is_none() {
+                match TerminalWidget::new(80, 24) {
+                    Ok(term) => self.terminal = Some(term),
+                    Err(e) => {
+                        self.message = Some(format!("Failed to create terminal: {}", e));
+                        self.terminal_visible = false;
+                    }
+                }
+            }
+
+            egui::Panel::bottom("terminal_panel")
+                .frame(egui::Frame::new().fill(colors.editor).stroke(egui::Stroke::new(1.0, colors.border)))
+                .default_size(200.0)
+                .resizable(true)
+                .min_size(100.0)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.add_space(8.0);
+                        ui.label(egui::RichText::new("TERMINAL").size(10.0).color(colors.foreground_muted).strong());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add_space(8.0);
+                            if ui.small_button("✕").clicked() {
+                                self.terminal_visible = false;
+                            }
+                        });
+                    });
+                    ui.add_space(4.0);
+                    if let Some(terminal) = &mut self.terminal {
+                        terminal.show(ui, &colors);
+                    }
+                });
+        }
+
         if self.sidebar_visible && !self.welcome_screen {
             let sidebar_default_size = (ui.ctx().content_rect().width() * 0.33).clamp(200.0, 400.0);
             egui::Panel::left("sidebar_layout_v2")
@@ -1619,7 +1673,7 @@ impl eframe::App for SublemonApp {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             for index in visible_rows {
                                 let (path, depth) = &rows[index];
-                                self.show_folder_row(ui, path, *depth, colors);
+                                self.show_folder_row(ui, path, *depth, &colors);
                             }
                         });
                 });
@@ -1687,7 +1741,7 @@ impl eframe::App for SublemonApp {
                     });
                     return;
                 }
-                self.show_tabs(ui, colors);
+                self.show_tabs(ui, &colors);
                 let gutter_width = 52.0;
                 let minimap_width = 120.0;
                 let show_minimap = !self.markdown_preview && self.active_document().text.len() <= 1024 * 1024;
@@ -2780,7 +2834,7 @@ fn paint_disclosure(painter: &egui::Painter, rect: egui::Rect, expanded: bool, c
     ));
 }
 
-fn apply_editor_style(context: &egui::Context, colors: ThemeColors) {
+fn apply_editor_style(context: &egui::Context, colors: &SublemonTheme) {
     context.set_theme(if colors.is_light {
         egui::Theme::Light
     } else {
