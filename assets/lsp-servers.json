@@ -1,0 +1,541 @@
+{
+    "global": {
+        "completionTriggerCharacters": "([{.,:;",
+        "signatureTriggerCharacters": "([{,"
+        "allowExperimental": false,
+        "useWorkspace": true
+    },
+    "servers": {
+        "rust": {
+            "highlightingModeRegex": "^Rust$",
+            "servers": {
+                "rust-analyzer": {
+                    "command": ["rust-analyzer"],
+                    "commandDebug": ["rust-analyzer", "--log-file=/tmp/rust-analyzer.log"],
+                    "path": ["%{ENV:CARGO_HOME}/bin", "%{ENV:HOME}/.cargo/bin", "%{ENV:USERPROFILE}/.cargo/bin"],
+                    "rootIndicationFileNames": ["Cargo.lock", "Cargo.toml"],
+                    "url": "https://rust-analyzer.github.io",
+                    "useWorkspace": true,
+                    "settings": {
+                        "rust-analyzer": {
+                            "checkOnSave": { "command": "clippy" },
+                            "cargo": { "allFeatures": true },
+                            "procMacro": { "enable": true },
+                            "inlayHints": { "enable": true, "typeHints": true, "parameterHints": true }
+                        }
+                    }
+                }
+            }
+        },
+        "python": {
+            "highlightingModeRegex": "^Python$",
+            "servers": {
+                "pyrefly": {
+                    "command": ["pyrefly", "lsp"],
+                    "rootIndicationFileNames": ["pyproject.toml"],
+                    "url": "https://github.com/facebook/pyrefly",
+                    "useWorkspace": true
+                },
+                "ty": {
+                    "command": ["ty", "server"],
+                    "rootIndicationFileNames": ["pyproject.toml"],
+                    "url": "https://github.com/astral-sh/ty",
+                    "useWorkspace": true
+                },
+                "pylsp": {
+                    "command": ["pylsp", "--check-parent-process"],
+                    "url": "https://github.com/python-lsp/python-lsp-server",
+                    "useWorkspace": true,
+                    "settings": {
+                        "pylsp": {
+                            "plugins": {
+                                "pycodestyle": { "enabled": true },
+                                "pyflakes": { "enabled": true },
+                                "pylint": { "enabled": false },
+                                "mypy": { "enabled": true }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "typescript": {
+            "use": "javascript",
+            "highlightingModeRegex": "^TypeScript$"
+        },
+        "typescriptreact": {
+            "use": "javascript",
+            "highlightingModeRegex": "^TypeScript React.*$"
+        },
+        "javascript": {
+            "highlightingModeRegex": "^JavaScript$",
+            "servers": {
+                "typescript-language-server": {
+                    "command": ["typescript-language-server", "--stdio"],
+                    "rootIndicationFileNames": ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "tsconfig.json", "jsconfig.json"],
+                    "url": "https://github.com/typescript-language-server/typescript-language-server",
+                    "useWorkspace": true,
+                    "settings": {
+                        "typescript": {
+                            "inlayHints": {
+                                "includeInlayParameterNameHints": "all",
+                                "includeInlayParameterNameHintsWhenArgumentMatchesName": true,
+                                "includeInlayFunctionParameterTypeHints": true,
+                                "includeInlayVariableTypeHints": true,
+                                "includeInlayPropertyDeclarationTypeHints": true,
+                                "includeInlayFunctionLikeReturnTypeHints": true,
+                                "includeInlayEnumMemberValueHints": true
+                            }
+                        },
+                        "javascript": {
+                            "inlayHints": {
+                                "includeInlayParameterNameHints": "all",
+                                "includeInlayParameterNameHintsWhenArgumentMatchesName": true,
+                                "includeInlayFunctionParameterTypeHints": true,
+                                "includeInlayVariableTypeHints": true,
+                                "includeInlayPropertyDeclarationTypeHints": true,
+                                "includeInlayFunctionLikeReturnTypeHints": true,
+                                "includeInlayEnumMemberValueHints": true
+                            }
+                        }
+                    }
+                },
+                "biome": {
+                    "command": ["biome", "lsp-proxy"],
+                    "rootIndicationFileNames": ["biome.json", "biome.jsonc"],
+                    "url": "https://biomejs.dev",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "go": {
+            "highlightingModeRegex": "^Go$",
+            "servers": {
+                "gopls": {
+                    "command": ["gopls"],
+                    "commandDebug": ["gopls", "serve", "-rpc.trace"],
+                    "path": ["%{ENV:GOPATH}/bin", "%{ENV:HOME}/go/bin", "%{ENV:USERPROFILE}/go/bin"],
+                    "rootIndicationFileNames": ["go.mod", "go.work"],
+                    "url": "https://golang.org/x/tools/gopls",
+                    "useWorkspace": true,
+                    "settings": {
+                        "gopls": {
+                            "hints": {
+                                "assignVariableTypes": true,
+                                "compositeLiteralFields": true,
+                                "compositeLiteralTypes": true,
+                                "constantValues": true,
+                                "functionTypeParameters": true,
+                                "parameterNames": true,
+                                "rangeVariableTypes": true
+                            },
+                            "analyses": {
+                                "unusedparams": true,
+                                "shadow": true,
+                                "unusedwrite": true
+                            },
+                            "staticcheck": true
+                        }
+                    }
+                }
+            }
+        },
+        "c": {
+            "highlightingModeRegex": "^(C|ANSI C89|Objective-C)$",
+            "servers": {
+                "clangd": {
+                    "command": ["clangd", "-log=error", "--background-index", "--limit-results=500", "--completion-style=bundled", "--clang-tidy", "--header-insertion=never"],
+                    "commandDebug": ["clangd", "-log=verbose", "--background-index"],
+                    "path": ["%{ENV:LLVM_HOME}/bin", "%{ENV:HOME}/.local/bin"],
+                    "rootIndicationFileNames": ["compile_commands.json", "compile_flags.txt", ".clangd", "CMakeLists.txt", ".git"],
+                    "rootIndicationFilePatterns": ["*.c", "*.h", "*.cc", "*.cpp", "*.cxx", "*.hpp"],
+                    "url": "https://clangd.llvm.org",
+                    "useWorkspace": true,
+                    "settings": {
+                        "clangd": {
+                            "InlayHints": {
+                                "Designators": true,
+                                "Enabled": true,
+                                "ParameterNames": true,
+                                "DeducedTypes": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "cpp": {
+            "use": "c",
+            "highlightingModeRegex": "^(C\\+\\+|ISO C\\+\\+|Objective-C\\+\\+)$"
+        },
+        "lua": {
+            "highlightingModeRegex": "^Lua$",
+            "servers": {
+                "lua-language-server": {
+                    "command": ["lua-language-server"],
+                    "url": "https://github.com/sumneko/lua-language-server",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "json": {
+            "highlightingModeRegex": "^JSON$",
+            "servers": {
+                "vscode-json-languageserver": {
+                    "command": ["vscode-json-languageserver", "--stdio"],
+                    "url": "https://github.com/microsoft/vscode/tree/main/extensions/json-language-features/server",
+                    "useWorkspace": false
+                }
+            }
+        },
+        "jsonc": {
+            "use": "json",
+            "highlightingModeRegex": "^JSONC$"
+        },
+        "html": {
+            "highlightingModeRegex": "^HTML$",
+            "servers": {
+                "vscode-html-languageserver": {
+                    "command": ["vscode-html-languageserver", "--stdio"],
+                    "url": "https://github.com/microsoft/vscode/tree/main/extensions/html-language-features/server",
+                    "useWorkspace": false
+                }
+            }
+        },
+        "css": {
+            "highlightingModeRegex": "^CSS$",
+            "servers": {
+                "vscode-css-languageserver": {
+                    "command": ["vscode-css-languageserver", "--stdio"],
+                    "url": "https://github.com/microsoft/vscode/tree/main/extensions/css-language-features/server",
+                    "useWorkspace": false
+                }
+            }
+        },
+        "scss": {
+            "use": "css",
+            "highlightingModeRegex": "^SCSS$"
+        },
+        "less": {
+            "use": "css",
+            "highlightingModeRegex": "^LESSCSS$"
+        },
+        "yaml": {
+            "highlightingModeRegex": "^YAML$",
+            "servers": {
+                "yaml-language-server": {
+                    "command": ["yaml-language-server", "--stdio"],
+                    "url": "https://github.com/redhat-developer/yaml-language-server",
+                    "useWorkspace": true,
+                    "settings": {
+                        "yaml": {
+                            "schemas": {
+                                "kubernetes": ["*.yaml", "*.yml"],
+                                "docker-compose": ["docker-compose*.yaml", "docker-compose*.yml", "compose.yaml", "compose.yml"]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "toml": {
+            "highlightingModeRegex": "^TOML$",
+            "servers": {
+                "taplo": {
+                    "command": ["taplo", "lsp", "stdio"],
+                    "url": "https://taplo.tamasfe.dev",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "markdown": {
+            "highlightingModeRegex": "^Markdown$",
+            "servers": {
+                "marksman": {
+                    "command": ["marksman", "server"],
+                    "rootIndicationFileNames": [".git", ".marksman.toml"],
+                    "url": "https://github.com/artempyanykh/marksman",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "docker": {
+            "highlightingModeRegex": "^Dockerfile$",
+            "servers": {
+                "docker-langserver": {
+                    "command": ["docker-langserver", "--stdio"],
+                    "url": "https://github.com/rcjsuen/dockerfile-language-server-nodejs",
+                    "useWorkspace": false
+                }
+            }
+        },
+        "bash": {
+            "highlightingModeRegex": "^Bash$",
+            "servers": {
+                "bash-language-server": {
+                    "command": ["bash-language-server", "start"],
+                    "url": "https://github.com/bash-lsp/bash-language-server",
+                    "useWorkspace": false
+                }
+            }
+        },
+        "c-sharp": {
+            "highlightingModeRegex": "^C#$",
+            "servers": {
+                "OmniSharp": {
+                    "command": ["OmniSharp", "-lsp"],
+                    "commandDebug": ["OmniSharp", "--debug", "--verbose"],
+                    "rootIndicationFilePatterns": ["*.sln", "*.csproj"],
+                    "url": "https://github.com/OmniSharp/omnisharp-roslyn",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "zig": {
+            "highlightingModeRegex": "^Zig$",
+            "servers": {
+                "zls": {
+                    "command": ["zls"],
+                    "url": "https://github.com/zigtools/zls",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "nix": {
+            "highlightingModeRegex": "^Nix$",
+            "servers": {
+                "nil": {
+                    "command": ["nil"],
+                    "url": "https://github.com/oxalica/nil",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "java": {
+            "highlightingModeRegex": "^Java$",
+            "servers": {
+                "jdtls": {
+                    "command": ["jdtls"],
+                    "url": "https://github.com/eclipse-jdtls/eclipse.jdt.ls",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "kotlin": {
+            "highlightingModeRegex": "^Kotlin$",
+            "servers": {
+                "kotlin-language-server": {
+                    "command": ["kotlin-language-server"],
+                    "url": "https://github.com/fwcd/kotlin-language-server",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "dart": {
+            "highlightingModeRegex": "^Dart$",
+            "servers": {
+                "dart-language-server": {
+                    "command": ["dart", "language-server"],
+                    "rootIndicationFileNames": ["pubspec.yaml", "pubspec.lock"],
+                    "url": "https://github.com/dart-lang/sdk/blob/master/pkg/analysis_server/tool/lsp_spec",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "ruby": {
+            "highlightingModeRegex": "^Ruby$",
+            "servers": {
+                "solargraph": {
+                    "command": ["solargraph", "stdio"],
+                    "rootIndicationFileNames": ["Gemfile", "Gemfile.lock", "gems.rb", "gems.locked", "Rakefile"],
+                    "url": "https://solargraph.org",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "php": {
+            "highlightingModeRegex": "^PHP \\(HTML\\)$",
+            "servers": {
+                "phpactor": {
+                    "command": ["phpactor", "language-server"],
+                    "commandDebug": ["phpactor", "language-server", "-vvv"],
+                    "root": ".",
+                    "url": "https://github.com/phpactor/phpactor",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "haskell": {
+            "highlightingModeRegex": "^Haskell$",
+            "servers": {
+                "haskell-language-server": {
+                    "command": ["haskell-language-server-wrapper", "--lsp"],
+                    "rootIndicationFileNames": ["stack.yaml", "cabal.project", "package.yaml", "hie.yaml"],
+                    "rootIndicationFilePatterns": ["*.cabal"],
+                    "url": "https://github.com/haskell/haskell-language-server",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "elm": {
+            "highlightingModeRegex": "^Elm$",
+            "servers": {
+                "elm-language-server": {
+                    "command": ["elm-language-server"],
+                    "rootIndicationFileNames": ["elm.json"],
+                    "url": "https://github.com/elm-tooling/elm-language-server",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "fsharp": {
+            "highlightingModeRegex": "^FSharp$",
+            "servers": {
+                "fsautocomplete": {
+                    "command": ["fsautocomplete", "--adaptive-lsp-server-enabled"],
+                    "url": "https://github.com/fsharp/FsAutoComplete",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "clojure": {
+            "highlightingModeRegex": "^Clojure$",
+            "servers": {
+                "clojure-lsp": {
+                    "command": ["clojure-lsp"],
+                    "rootIndicationFileNames": ["deps.edn", "project.clj", ".git", ".projections.json"],
+                    "url": "https://github.com/clojure-lsp/clojure-lsp",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "r": {
+            "highlightingModeRegex": "^R Script$",
+            "servers": {
+                "R-languageserver": {
+                    "command": ["R", "--slave", "-e", "languageserver::run()"],
+                    "url": "https://github.com/REditorSupport/languageserver",
+                    "useWorkspace": false
+                }
+            }
+        },
+        "scala": {
+            "highlightingModeRegex": "^Scala$",
+            "servers": {
+                "metals": {
+                    "command": ["metals"],
+                    "rootIndicationFileNames": ["build.sbt", "build.sc", "build.gradle", "pom.xml"],
+                    "url": "https://scalameta.org/metals/",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "nim": {
+            "highlightingModeRegex": "^Nim$",
+            "servers": {
+                "nimlsp": {
+                    "command": ["nimlsp"],
+                    "path": ["%{ENV:HOME}/.nimble/bin", "%{ENV:USERPROFILE}/.nimble/bin"],
+                    "url": "https://github.com/PMunch/nimlsp",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "ocaml": {
+            "highlightingModeRegex": "^Objective Caml.*$",
+            "servers": {
+                "ocamllsp": {
+                    "command": ["ocamllsp"],
+                    "url": "https://github.com/ocaml/ocaml-lsp",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "perl": {
+            "highlightingModeRegex": "^Perl$",
+            "servers": {
+                "perlnavigator": {
+                    "command": ["perlnavigator", "--stdio"],
+                    "settings": {
+                        "perlnavigator": {
+                            "perlPath": "perl"
+                        }
+                    },
+                    "url": "https://github.com/bscan/PerlNavigator",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "vala": {
+            "highlightingModeRegex": "^Vala$",
+            "servers": {
+                "vala-language-server": {
+                    "command": ["vala-language-server"],
+                    "rootIndicationFileNames": ["meson.build"],
+                    "url": "https://github.com/vala-lang/vala-language-server",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "vue": {
+            "highlightingModeRegex": "^Vue.*$",
+            "servers": {
+                "vue-language-server": {
+                    "command": ["vue-language-server", "--stdio"],
+                    "initializationOptions": {
+                        "typescript": {
+                            "tsdk": "./node_modules/typescript/lib"
+                        },
+                        "vue": {
+                            "hybridMode": false
+                        }
+                    },
+                    "rootIndicationFileNames": ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"],
+                    "url": "https://www.npmjs.com/package/@vue/language-server",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "xml": {
+            "highlightingModeRegex": "^XML$",
+            "servers": {
+                "lemminx": {
+                    "command": ["lemminx"],
+                    "url": "https://github.com/redhat-developer/vscode-xml#lemminx-binary",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "sql": {
+            "highlightingModeRegex": "^SQL$",
+            "servers": {
+                "sql-language-server": {
+                    "command": ["sql-language-server", "up", "--method", "stdio"],
+                    "url": "https://github.com/joe-re/sql-language-server",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "cmake": {
+            "highlightingModeRegex": "^CMake$",
+            "servers": {
+                "neocmakelsp": {
+                    "command": ["neocmakelsp", "stdio"],
+                    "rootIndicationFileNames": [".git", ".neocmake.toml", ".neocmakelint.toml"],
+                    "url": "https://github.com/neocmakelsp/neocmakelsp",
+                    "useWorkspace": true
+                }
+            }
+        },
+        "protobuf": {
+            "highlightingModeRegex": "^Protobuf$",
+            "servers": {
+                "protobuf-language-server": {
+                    "command": ["protobuf-language-server"],
+                    "url": "https://github.com/sercand/protobuf-language-server",
+                    "useWorkspace": false
+                }
+            }
+        }
+    }
+}

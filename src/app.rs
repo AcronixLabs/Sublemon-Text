@@ -18,12 +18,24 @@ use std::{
 struct ThemeColors {
     ui: egui::Color32,
     sidebar: egui::Color32,
+    sidebar_row_hover: egui::Color32,
+    sidebar_row_selected: egui::Color32,
     status: egui::Color32,
     editor: egui::Color32,
     gutter: egui::Color32,
+    gutter_active_line_bg: egui::Color32,
+    gutter_line_number: egui::Color32,
+    gutter_line_number_active: egui::Color32,
+    minimap: egui::Color32,
+    minimap_border: egui::Color32,
     tab_active: egui::Color32,
     tab_inactive: egui::Color32,
+    tab_hover: egui::Color32,
+    tab_border: egui::Color32,
     foreground: egui::Color32,
+    foreground_muted: egui::Color32,
+    selection: egui::Color32,
+    border: egui::Color32,
     is_light: bool,
 }
 
@@ -31,26 +43,50 @@ impl ThemeColors {
     fn new(light: bool) -> Self {
         if light {
             Self {
-                ui: egui::Color32::from_rgb(235, 236, 239),
-                sidebar: egui::Color32::from_rgb(244, 245, 247),
-                status: egui::Color32::from_rgb(225, 227, 231),
-                editor: egui::Color32::from_rgb(250, 250, 252),
-                gutter: egui::Color32::from_rgb(242, 243, 246),
-                tab_active: egui::Color32::from_rgb(250, 250, 252),
-                tab_inactive: egui::Color32::from_rgb(222, 224, 229),
-                foreground: egui::Color32::from_rgb(45, 48, 55),
+                ui: egui::Color32::from_rgb(238, 238, 238),
+                sidebar: egui::Color32::from_rgb(245, 245, 245),
+                sidebar_row_hover: egui::Color32::from_rgb(220, 220, 220),
+                sidebar_row_selected: egui::Color32::from_rgb(204, 204, 204),
+                status: egui::Color32::from_rgb(221, 221, 221),
+                editor: egui::Color32::from_rgb(255, 255, 255),
+                gutter: egui::Color32::from_rgb(248, 248, 248),
+                gutter_active_line_bg: egui::Color32::from_rgb(232, 240, 254),
+                gutter_line_number: egui::Color32::from_rgb(153, 153, 153),
+                gutter_line_number_active: egui::Color32::from_rgb(0, 0, 0),
+                minimap: egui::Color32::from_rgb(245, 245, 245),
+                minimap_border: egui::Color32::from_rgb(204, 204, 204),
+                tab_active: egui::Color32::from_rgb(255, 255, 255),
+                tab_inactive: egui::Color32::from_rgb(238, 238, 238),
+                tab_hover: egui::Color32::from_rgb(230, 230, 230),
+                tab_border: egui::Color32::from_rgb(204, 204, 204),
+                foreground: egui::Color32::from_rgb(34, 34, 34),
+                foreground_muted: egui::Color32::from_rgb(102, 102, 102),
+                selection: egui::Color32::from_rgb(180, 207, 239),
+                border: egui::Color32::from_rgb(204, 204, 204),
                 is_light: true,
             }
         } else {
             Self {
-                ui: egui::Color32::from_rgb(52, 51, 52),
-                sidebar: egui::Color32::from_rgb(34, 37, 41),
-                status: egui::Color32::from_rgb(45, 48, 54),
-                editor: egui::Color32::from_rgb(49, 54, 64),
-                gutter: egui::Color32::from_rgb(49, 54, 64),
-                tab_active: egui::Color32::from_rgb(49, 54, 64),
-                tab_inactive: egui::Color32::from_rgb(79, 83, 92),
-                foreground: egui::Color32::from_rgb(204, 205, 207),
+                ui: egui::Color32::from_rgb(37, 37, 38),
+                sidebar: egui::Color32::from_rgb(33, 33, 34),
+                sidebar_row_hover: egui::Color32::from_rgb(48, 48, 48),
+                sidebar_row_selected: egui::Color32::from_rgb(51, 51, 51),
+                status: egui::Color32::from_rgb(30, 30, 30),
+                editor: egui::Color32::from_rgb(30, 30, 30),
+                gutter: egui::Color32::from_rgb(30, 30, 30),
+                gutter_active_line_bg: egui::Color32::from_rgb(44, 44, 50),
+                gutter_line_number: egui::Color32::from_rgb(85, 85, 85),
+                gutter_line_number_active: egui::Color32::from_rgb(204, 204, 204),
+                minimap: egui::Color32::from_rgb(25, 25, 25),
+                minimap_border: egui::Color32::from_rgb(45, 45, 45),
+                tab_active: egui::Color32::from_rgb(30, 30, 30),
+                tab_inactive: egui::Color32::from_rgb(42, 42, 42),
+                tab_hover: egui::Color32::from_rgb(51, 51, 51),
+                tab_border: egui::Color32::from_rgb(51, 51, 51),
+                foreground: egui::Color32::from_rgb(204, 204, 204),
+                foreground_muted: egui::Color32::from_rgb(128, 128, 128),
+                selection: egui::Color32::from_rgb(51, 102, 153),
+                border: egui::Color32::from_rgb(51, 51, 51),
                 is_light: false,
             }
         }
@@ -329,58 +365,132 @@ impl SublemonApp {
     }
 
     fn show_tabs(&mut self, ui: &mut egui::Ui, colors: ThemeColors) {
-        egui::Frame::new().fill(colors.tab_inactive).show(ui, |ui| {
-            ui.add_space(2.0);
-            egui::ScrollArea::horizontal()
-                .id_salt("document_tabs")
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        let _ = ui.small_button("◀");
-                        let _ = ui.small_button("▶");
-                        ui.add_space(3.0);
-                        let mut close_index = None;
-                        for (index, document) in self.documents.iter().enumerate() {
-                            let active = index == self.active_document;
-                            let title = document.title(index + 1);
-                            let frame = egui::Frame::new()
-                                .fill(if active {
+        let tab_bar_height = 34.0;
+        egui::Frame::new()
+            .fill(colors.tab_inactive)
+            .stroke(egui::Stroke::new(1.0, colors.tab_border))
+            .show(ui, |ui| {
+                ui.set_min_height(tab_bar_height);
+                egui::ScrollArea::horizontal()
+                    .id_salt("document_tabs")
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        ui.horizontal(|ui| {
+                            let mut close_index = None;
+                            for (index, document) in self.documents.iter().enumerate() {
+                                let active = index == self.active_document;
+                                let title = document.title(index + 1);
+                                let is_dirty = document.is_dirty();
+
+                                let tab_response = ui.allocate_response(
+                                    egui::vec2(160.0, tab_bar_height),
+                                    egui::Sense::click(),
+                                );
+
+                                let tab_rect = tab_response.rect;
+                                let is_hovered = tab_response.hovered();
+
+                                let tab_fill = if active {
                                     colors.tab_active
+                                } else if is_hovered {
+                                    colors.tab_hover
                                 } else {
                                     colors.tab_inactive
-                                })
-                                .inner_margin(egui::Margin::symmetric(12, 5));
-                            frame.show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    let label = if document.is_dirty() {
-                                        format!("{title}  ●")
+                                };
+
+                                ui.painter().rect_filled(tab_rect, 0.0, tab_fill);
+
+                                if active {
+                                    ui.painter().rect_stroke(
+                                        tab_rect,
+                                        0.0,
+                                        egui::Stroke::new(1.0, colors.tab_border),
+                                        egui::StrokeKind::Outside,
+                                    );
+                                    ui.painter().hline(
+                                        tab_rect.left()..=tab_rect.right(),
+                                        tab_rect.top(),
+                                        egui::Stroke::new(2.0, colors.foreground),
+                                    );
+                                }
+
+                                let text_x = tab_rect.left() + 12.0;
+                                let text_y = tab_rect.center().y;
+                                let label = if is_dirty {
+                                    format!("{} ●", title)
+                                } else {
+                                    title
+                                };
+                                ui.painter().text(
+                                    egui::pos2(text_x, text_y),
+                                    egui::Align2::LEFT_CENTER,
+                                    label,
+                                    egui::FontId::proportional(12.0),
+                                    colors.foreground,
+                                );
+
+                                let close_btn_size = 16.0;
+                                let close_btn_x = tab_rect.right() - close_btn_size - 4.0;
+                                let close_btn_y = tab_rect.center().y - close_btn_size / 2.0;
+                                let close_rect = egui::Rect::from_min_size(
+                                    egui::pos2(close_btn_x, close_btn_y),
+                                    egui::vec2(close_btn_size, close_btn_size),
+                                );
+                                let close_hovered = is_hovered && close_rect.contains(ui.ctx().pointer_latest_pos().unwrap_or_default());
+
+                                if active || is_hovered {
+                                    let close_color = if close_hovered {
+                                        colors.foreground
                                     } else {
-                                        title
+                                        colors.foreground_muted
                                     };
-                                    if ui.selectable_label(active, label).clicked() {
-                                        self.active_document = index;
-                                    }
-                                    if ui.small_button("×").clicked() {
+                                    ui.painter().text(
+                                        close_rect.center(),
+                                        egui::Align2::CENTER_CENTER,
+                                        "×",
+                                        egui::FontId::proportional(14.0),
+                                        close_color,
+                                    );
+                                    if close_hovered && tab_response.clicked() {
                                         close_index = Some(index);
                                     }
-                                });
-                            });
-                        }
-                        if let Some(index) = close_index {
-                            self.close_document(index);
-                        }
-                        if ui.small_button("+").clicked() {
-                            self.new_document();
-                        }
-                        let _ = ui.small_button("▾");
+                                }
+
+                                if tab_response.clicked() && !close_rect.contains(ui.ctx().pointer_latest_pos().unwrap_or_default()) {
+                                    self.active_document = index;
+                                }
+                            }
+
+                            let new_tab_response = ui.allocate_response(
+                                egui::vec2(34.0, tab_bar_height),
+                                egui::Sense::click(),
+                            );
+                            let new_tab_rect = new_tab_response.rect;
+                            let new_tab_hovered = new_tab_response.hovered();
+                            let new_tab_fill = if new_tab_hovered { colors.tab_hover } else { colors.tab_inactive };
+                            ui.painter().rect_filled(new_tab_rect, 0.0, new_tab_fill);
+                            ui.painter().text(
+                                new_tab_rect.center(),
+                                egui::Align2::CENTER_CENTER,
+                                "+",
+                                egui::FontId::proportional(18.0),
+                                if new_tab_hovered { colors.foreground } else { colors.foreground_muted },
+                            );
+                            if new_tab_response.clicked() {
+                                self.new_document();
+                            }
+
+                            if let Some(index) = close_index {
+                                self.close_document(index);
+                            }
+                        });
                     });
-                });
-        });
+            });
         ui.separator();
     }
 
-    fn show_folder_row(&mut self, ui: &mut egui::Ui, path: &Path, depth: usize) {
+    fn show_folder_row(&mut self, ui: &mut egui::Ui, path: &Path, depth: usize, colors: ThemeColors) {
         let is_directory = path.is_dir();
         let expanded = self.expanded_folders.contains(path);
         let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -388,6 +498,7 @@ impl SublemonApp {
             .documents
             .iter()
             .position(|document| document.path.as_deref() == Some(path));
+        let is_active = open_document == Some(self.active_document);
         let mut toggle_folder = false;
         let mut open_file = false;
 
@@ -398,30 +509,69 @@ impl SublemonApp {
         };
         let icon_texture = self.tree_icon_texture(ui.ctx(), &icon);
 
-        ui.horizontal(|ui| {
-            ui.add_space((depth * 14) as f32);
+        let row_height = 22.0;
+        let row_response = ui.allocate_response(
+            egui::vec2(ui.available_width(), row_height),
+            egui::Sense::click(),
+        );
+        let row_rect = row_response.rect;
+        let row_hovered = row_response.hovered();
+
+        if is_active {
+            ui.painter().rect_filled(row_rect, 0.0, colors.sidebar_row_selected);
+        } else if row_hovered {
+            ui.painter().rect_filled(row_rect, 0.0, colors.sidebar_row_hover);
+        }
+
+        let indent = (depth * 12) as f32;
+        let disclosure_x = row_rect.left() + indent;
+        let icon_x = disclosure_x + (if is_directory { 16.0 } else { 0.0 }) + 4.0;
+        let text_x = icon_x + 16.0 + 4.0;
+
+        if is_directory {
+            let disclosure_rect = egui::Rect::from_min_size(
+                egui::pos2(disclosure_x, row_rect.center().y - 7.0),
+                egui::vec2(14.0, 14.0),
+            );
+            paint_disclosure(ui.painter(), disclosure_rect, expanded, colors.foreground_muted);
+            if row_response.clicked() && disclosure_rect.contains(ui.ctx().pointer_latest_pos().unwrap_or_default()) {
+                toggle_folder = true;
+            }
+        }
+
+        let icon_rect = egui::Rect::from_min_size(
+            egui::pos2(icon_x, row_rect.center().y - 8.0),
+            egui::vec2(16.0, 16.0),
+        );
+        ui.painter().image(
+            icon_texture.id(),
+            icon_rect,
+            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0)),
+            colors.foreground,
+        );
+
+        ui.painter().text(
+            egui::pos2(text_x, row_rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            name.as_ref(),
+            egui::FontId::proportional(12.0),
+            if is_active { colors.foreground } else { colors.foreground_muted },
+        );
+
+        if row_response.clicked() {
+            let pointer_pos = ui.ctx().pointer_latest_pos().unwrap_or_default();
             if is_directory {
-                let (rect, response) =
-                    ui.allocate_exact_size(egui::vec2(16.0, 22.0), egui::Sense::click());
-                paint_disclosure(ui.painter(), rect, expanded);
-                if response.clicked() {
+                let disclosure_rect = egui::Rect::from_min_size(
+                    egui::pos2(disclosure_x, row_rect.center().y - 7.0),
+                    egui::vec2(14.0, 14.0),
+                );
+                if !disclosure_rect.contains(pointer_pos) {
                     toggle_folder = true;
                 }
             } else {
-                ui.add_space(16.0);
+                open_file = true;
             }
-            ui.add(
-                egui::Image::from_texture(&icon_texture).fit_to_exact_size(egui::vec2(16.0, 16.0)),
-            );
-            let selected = open_document == Some(self.active_document);
-            if ui.selectable_label(selected, name.as_ref()).clicked() {
-                if is_directory {
-                    toggle_folder = true;
-                } else {
-                    open_file = true;
-                }
-            }
-        });
+        }
 
         if toggle_folder {
             if expanded {
@@ -1177,10 +1327,13 @@ impl eframe::App for SublemonApp {
         let colors = ThemeColors::new(self.light_theme);
         apply_editor_style(ui.ctx(), colors);
 
-        egui::Panel::top("main_menu").show(ui, |ui| {
-            egui::MenuBar::new().ui(ui, |ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                ui.menu_button("File", |ui| {
+        egui::Panel::top("main_menu")
+            .frame(egui::Frame::new().fill(colors.ui).stroke(egui::Stroke::new(1.0, colors.border)))
+            .show(ui, |ui| {
+                egui::MenuBar::new().ui(ui, |ui| {
+                    ui.spacing_mut().item_spacing.x = 16.0;
+                    ui.menu_button(egui::RichText::new("File").color(colors.foreground), |ui| {
+                        ui.style_mut().visuals.button_frame = false;
                     if ui.button("New File").clicked() {
                         self.new_document();
                         ui.close();
@@ -1225,7 +1378,8 @@ impl eframe::App for SublemonApp {
                     }
                 });
 
-                ui.menu_button("Edit", |ui| {
+                ui.menu_button(egui::RichText::new("Edit").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     if ui.button("Undo                     Ctrl+Z").clicked() {
                         self.pending_edit_command = Some(EditCommand::Undo);
                         ui.close();
@@ -1244,7 +1398,8 @@ impl eframe::App for SublemonApp {
                     ui.add_enabled(false, egui::Button::new("Paste"));
                 });
 
-                ui.menu_button("Selection", |ui| {
+                ui.menu_button(egui::RichText::new("Selection").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     if ui.button("Select All             Ctrl+A").clicked() {
                         self.pending_edit_command = Some(EditCommand::SelectAll);
                         ui.close();
@@ -1253,13 +1408,15 @@ impl eframe::App for SublemonApp {
                     ui.add_enabled(false, egui::Button::new("Add Next Occurrence"));
                 });
 
-                ui.menu_button("Find", |ui| {
+                ui.menu_button(egui::RichText::new("Find").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     ui.add_enabled(false, egui::Button::new("Find…"));
                     ui.add_enabled(false, egui::Button::new("Replace…"));
                     ui.add_enabled(false, egui::Button::new("Find in Files…"));
                 });
 
-                ui.menu_button("View", |ui| {
+                ui.menu_button(egui::RichText::new("View").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     ui.checkbox(&mut self.sidebar_visible, "Show Sidebar");
                     ui.checkbox(&mut self.status_bar_visible, "Show Status Bar");
                     ui.separator();
@@ -1271,7 +1428,8 @@ impl eframe::App for SublemonApp {
                     );
                 });
 
-                ui.menu_button("Goto", |ui| {
+                ui.menu_button(egui::RichText::new("Goto").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     ui.add_enabled(false, egui::Button::new("Goto Anything…"));
                     ui.add_enabled(false, egui::Button::new("Goto Line…"));
                     ui.add_enabled(false, egui::Button::new("Goto Symbol…"));
@@ -1306,12 +1464,14 @@ impl eframe::App for SublemonApp {
                     }
                 });
 
-                ui.menu_button("Tools", |ui| {
+                ui.menu_button(egui::RichText::new("Tools").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     ui.add_enabled(false, egui::Button::new("Build"));
                     ui.add_enabled(false, egui::Button::new("Command Palette…"));
                 });
 
-                ui.menu_button("Project", |ui| {
+                ui.menu_button(egui::RichText::new("Project").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     if ui.button("Add Folder to Project…").clicked() {
                         self.path_input.clear();
                         self.path_dialog = Some(PathDialog::ImportFolder);
@@ -1320,13 +1480,15 @@ impl eframe::App for SublemonApp {
                     ui.label(&self.lsp_status);
                 });
 
-                ui.menu_button("Preferences", |ui| {
+                ui.menu_button(egui::RichText::new("Preferences").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     ui.add_enabled(false, egui::Button::new("Settings"));
                     ui.add_enabled(false, egui::Button::new("Key Bindings"));
                     ui.add_enabled(false, egui::Button::new("Select Color Scheme…"));
                 });
 
-                ui.menu_button("Help", |ui| {
+                ui.menu_button(egui::RichText::new("Help").color(colors.foreground), |ui| {
+                    ui.style_mut().visuals.button_frame = false;
                     ui.label("Sublemon");
                     ui.label("An independently implemented text editor.");
                 });
@@ -1335,70 +1497,120 @@ impl eframe::App for SublemonApp {
 
         if self.status_bar_visible && !self.welcome_screen {
             egui::Panel::bottom("status_bar")
-                .frame(egui::Frame::new().fill(colors.status))
+                .frame(egui::Frame::new().fill(colors.status).stroke(egui::Stroke::new(1.0, colors.border)))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label("◧");
-                        ui.label(format!(
-                            "Line {}, Column {}",
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        ui.add_space(8.0);
+                        ui.label(egui::RichText::new(format!(
+                            "Ln {}, Col {}",
                             self.cursor_line, self.cursor_column
-                        ));
+                        )).size(11.0).color(colors.foreground_muted));
+
+                        ui.separator();
+
+                        let line_ending = self.active_document().line_ending.label();
+                        ui.label(egui::RichText::new(line_ending).size(11.0).color(colors.foreground_muted));
+
+                        ui.separator();
+
+                        ui.label(egui::RichText::new("UTF-8").size(11.0).color(colors.foreground_muted));
+
+                        ui.separator();
+
+                        ui.label(egui::RichText::new("Spaces: 4").size(11.0).color(colors.foreground_muted));
+
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add_space(8.0);
+
                             let language = self
                                 .active_document()
                                 .path
                                 .as_ref()
                                 .and_then(|path| path.extension())
+                                .and_then(|ext| ext.to_str())
                                 .map_or("Plain Text", |extension| {
-                                    if extension.eq_ignore_ascii_case("md") {
-                                        "Markdown"
-                                    } else {
-                                        "Plain Text"
+                                    match extension.to_ascii_lowercase().as_str() {
+                                        "rs" => "Rust",
+                                        "py" | "pyi" => "Python",
+                                        "js" | "mjs" | "cjs" => "JavaScript",
+                                        "jsx" => "JavaScript (JSX)",
+                                        "ts" | "mts" | "cts" => "TypeScript",
+                                        "tsx" => "TypeScript (TSX)",
+                                        "json" | "jsonc" => "JSON",
+                                        "md" | "markdown" => "Markdown",
+                                        "html" | "htm" => "HTML",
+                                        "css" | "scss" | "sass" | "less" => "CSS",
+                                        "go" => "Go",
+                                        "java" => "Java",
+                                        "c" | "h" => "C",
+                                        "cc" | "cpp" | "cxx" | "hpp" => "C++",
+                                        "cs" => "C#",
+                                        "lua" => "Lua",
+                                        "rb" => "Ruby",
+                                        "php" => "PHP",
+                                        "sh" | "bash" => "Shell",
+                                        "toml" => "TOML",
+                                        "yaml" | "yml" => "YAML",
+                                        "xml" => "XML",
+                                        "sql" => "SQL",
+                                        "dockerfile" => "Dockerfile",
+                                        "makefile" | "mk" => "Makefile",
+                                        _ => "Plain Text",
                                     }
                                 });
-                            ui.label(language);
-                            ui.label(&self.lsp_status).on_hover_text(
-                                if self.lsp_diagnostics.is_empty() {
-                                    self.lsp_status.clone()
-                                } else {
-                                    self.lsp_diagnostics
-                                        .values()
-                                        .flatten()
-                                        .cloned()
-                                        .collect::<Vec<_>>()
-                                        .join("\n")
-                                },
-                            );
-                            ui.label("UTF-8").on_hover_text(format!(
-                                "UTF-8 · {}",
-                                self.active_document().line_ending.label()
-                            ));
+                            ui.label(egui::RichText::new(language).size(11.0).color(colors.foreground));
+                            ui.add_space(12.0);
                             ui.separator();
-                            ui.label("Tab Size: 4");
+                            ui.add_space(12.0);
+
+                            let lsp_text = if self.lsp_diagnostics.is_empty() {
+                                self.lsp_status.clone()
+                            } else {
+                                format!("{} issues", self.lsp_diagnostic_count)
+                            };
+                            ui.label(egui::RichText::new(lsp_text).size(11.0).color(colors.foreground_muted))
+                                .on_hover_text(
+                                    if self.lsp_diagnostics.is_empty() {
+                                        self.lsp_status.clone()
+                                    } else {
+                                        self.lsp_diagnostics
+                                            .values()
+                                            .flatten()
+                                            .cloned()
+                                            .collect::<Vec<_>>()
+                                            .join("\n")
+                                    },
+                                );
+                            ui.add_space(12.0);
                             ui.separator();
-                            ui.label("main ②");
+                            ui.add_space(12.0);
+                            ui.label(egui::RichText::new("main").size(11.0).color(colors.foreground_muted));
+                            ui.add_space(8.0);
                         });
                     });
                 });
         }
 
         if self.sidebar_visible && !self.welcome_screen {
-            let sidebar_default_size = (ui.ctx().content_rect().width() * 0.43).clamp(250.0, 550.0);
+            let sidebar_default_size = (ui.ctx().content_rect().width() * 0.33).clamp(200.0, 400.0);
             egui::Panel::left("sidebar_layout_v2")
-                .frame(egui::Frame::new().fill(colors.sidebar))
+                .frame(egui::Frame::new().fill(colors.sidebar).stroke(egui::Stroke::new(1.0, colors.border)))
                 .resizable(true)
                 .default_size(sidebar_default_size)
                 .min_size(0.0)
                 .show(ui, |ui| {
                     ui.painter().rect_filled(ui.max_rect(), 0.0, colors.sidebar);
-                    ui.add_space(12.0);
+                    ui.add_space(8.0);
                     ui.horizontal(|ui| {
-                        ui.strong("FOLDERS");
+                        ui.add_space(12.0);
+                        ui.label(egui::RichText::new("FOLDERS").size(10.0).color(colors.foreground_muted).strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add_space(8.0);
                             let _ = ui.small_button("⋯");
                         });
                     });
-                    ui.add_space(10.0);
+                    ui.add_space(6.0);
                     let rows = self.workspace_tree_rows();
                     egui::ScrollArea::vertical()
                         .id_salt("project_file_tree")
@@ -1407,7 +1619,7 @@ impl eframe::App for SublemonApp {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             for index in visible_rows {
                                 let (path, depth) = &rows[index];
-                                self.show_folder_row(ui, path, *depth);
+                                self.show_folder_row(ui, path, *depth, colors);
                             }
                         });
                 });
@@ -1421,45 +1633,70 @@ impl eframe::App for SublemonApp {
             .show(ui, |ui| {
                 if self.welcome_screen {
                     ui.vertical_centered(|ui| {
-                        ui.add_space((ui.available_height() * 0.20).max(48.0));
-                        ui.heading(egui::RichText::new("Sublemon").size(34.0));
-                        ui.add_space(8.0);
-                        ui.label("A focused workspace for your code.");
-                        ui.add_space(22.0);
-                        if ui.button("Open Project…").clicked()
-                            && let Some(path) = pick_folder()
-                        {
-                            self.open_folder(path);
+                        ui.add_space((ui.available_height() * 0.15).max(40.0));
+                        ui.label(egui::RichText::new("Sublemon").size(36.0).color(colors.foreground).strong());
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("A focused workspace for your code.").size(14.0).color(colors.foreground_muted));
+                        ui.add_space(28.0);
+
+                        let button_width = 220.0;
+                        let button_height = 36.0;
+
+                        let open_project_response = ui.add_sized([button_width, button_height], egui::Button::new(
+                            egui::RichText::new("Open Project…").size(13.0).color(colors.foreground)
+                        ).fill(colors.tab_inactive).stroke(egui::Stroke::new(1.0, colors.border)).corner_radius(4.0));
+                        if open_project_response.clicked() {
+                            if let Some(path) = pick_folder() {
+                                self.open_folder(path);
+                            }
                         }
-                        if ui.button("Open File…").clicked()
-                            && let Some(path) = pick_file()
-                        {
-                            self.open_path(path);
+
+                        ui.add_space(10.0);
+
+                        let open_file_response = ui.add_sized([button_width, button_height], egui::Button::new(
+                            egui::RichText::new("Open File…").size(13.0).color(colors.foreground)
+                        ).fill(colors.tab_inactive).stroke(egui::Stroke::new(1.0, colors.border)).corner_radius(4.0));
+                        if open_file_response.clicked() {
+                            if let Some(path) = pick_file() {
+                                self.open_path(path);
+                            }
                         }
+
                         let recent_projects = self.app_state.recent_projects.clone();
                         if !recent_projects.is_empty() {
-                            ui.add_space(18.0);
-                            ui.weak("Recent projects");
-                            for project in recent_projects {
+                            ui.add_space(24.0);
+                            ui.label(egui::RichText::new("Recent Projects").size(12.0).color(colors.foreground_muted).strong());
+                            ui.add_space(10.0);
+                            for project in recent_projects.iter().take(8) {
                                 let label = project.to_string_lossy().into_owned();
-                                if ui.small_button(label).clicked() {
-                                    self.open_folder(project);
+                                let project_response = ui.add_sized([button_width, 28.0], egui::Button::new(
+                                    egui::RichText::new(label).size(12.0).color(colors.foreground)
+                                ).fill(colors.tab_inactive).stroke(egui::Stroke::new(1.0, colors.border)).corner_radius(4.0));
+                                if project_response.clicked() {
+                                    self.open_folder(project.clone());
                                 }
                             }
                         }
                         if !self.pending_open_paths.is_empty() {
-                            ui.add_space(12.0);
-                            ui.spinner();
-                            ui.label("Loading file in the background…");
+                            ui.add_space(16.0);
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(egui::RichText::new("Loading file in the background…").size(12.0).color(colors.foreground_muted));
+                            });
                         }
                     });
                     return;
                 }
                 self.show_tabs(ui, colors);
-                let gutter_width = 56.0;
+                let gutter_width = 52.0;
+                let minimap_width = 120.0;
+                let show_minimap = !self.markdown_preview && self.active_document().text.len() <= 1024 * 1024;
                 let content_width = ui.available_width();
-                let editor_width =
-                    (content_width - gutter_width - ui.spacing().item_spacing.x).max(1.0);
+                let editor_width = if show_minimap {
+                    (content_width - gutter_width - minimap_width - ui.spacing().item_spacing.x * 2.0).max(1.0)
+                } else {
+                    (content_width - gutter_width - ui.spacing().item_spacing.x).max(1.0)
+                };
                 let large_document = self.active_document().text.len() > FAST_TEXT_PATH_LIMIT;
                 let effective_word_wrap = self.word_wrap && !large_document;
                 let chars_per_visual_line =
@@ -1506,10 +1743,11 @@ impl eframe::App for SublemonApp {
                     Vec::new()
                 };
                 let visual_rows = metrics.visual_rows();
-                // TextEdit itself does not scroll its contents. Put the gutter and editor
+                // TextEdit itself does not scroll its contents. Put the gutter, editor, and minimap
                 // inside one shared viewport and give the row its full document height, so
-                // wheel/trackpad scrolling moves both columns together.
+                // wheel/trackpad scrolling moves all columns together.
                 let content_height = (visual_rows as f32 * 19.0 + 16.0).max(ui.available_height());
+                let line_height = 19.0;
                 egui::ScrollArea::vertical()
                     .id_salt("editor_text_viewport")
                     .auto_shrink([false, false])
@@ -1528,33 +1766,32 @@ impl eframe::App for SublemonApp {
                                 }
                             });
                         } else {
+                            // Pre-compute gutter values for minimap
+                            let gutter_rect = egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(gutter_width, content_height),
+                            );
+                            let text_top = gutter_rect.top() + 8.0;
+                            let clip = ui.clip_rect();
+                            let first_visible_row =
+                                ((clip.top() - text_top) / line_height).floor().max(0.0)
+                                    as usize;
+
                             ui.horizontal_top(|ui| {
-                                let (_, rect) =
+                                // Gutter
+                                let (_, gutter_rect) =
                                     ui.allocate_space(egui::vec2(gutter_width, content_height));
-                                let painter = ui.painter_at(rect);
-                                painter.rect_filled(rect, 0.0, colors.gutter);
-                                let line_height = 19.0;
-                                let text_top = rect.top() + 8.0;
-                                let clip = ui.clip_rect();
-                                let first_row =
-                                    ((clip.top() - text_top) / line_height).floor().max(0.0)
-                                        as usize;
+                                let gutter_painter = ui.painter_at(gutter_rect);
+                                gutter_painter.rect_filled(gutter_rect, 0.0, colors.gutter);
                                 let end_row = ((clip.bottom() - text_top) / line_height)
                                     .ceil()
-                                    .max(first_row as f32)
+                                    .max(first_visible_row as f32)
                                     as usize;
                                 let visible_lines =
-                                    metrics.lines_in_visual_rows(first_row, end_row);
-                                let active_line_color = if colors.is_light {
-                                    egui::Color32::from_rgb(222, 229, 240)
-                                } else {
-                                    egui::Color32::from_rgb(70, 80, 94)
-                                };
-                                let number_color = if colors.is_light {
-                                    egui::Color32::from_rgb(105, 115, 130)
-                                } else {
-                                    egui::Color32::from_rgb(118, 133, 153)
-                                };
+                                    metrics.lines_in_visual_rows(first_visible_row, end_row);
+                                let active_line_color = colors.gutter_active_line_bg;
+                                let number_color = colors.gutter_line_number;
+                                let active_number_color = colors.gutter_line_number_active;
                                 for index in visible_lines {
                                     let line = index + 1;
                                     let first_line_row = metrics.visual_row_start(index);
@@ -1562,13 +1799,13 @@ impl eframe::App for SublemonApp {
                                         for row in first_line_row
                                             ..first_line_row + metrics.line_visual_rows(index)
                                         {
-                                            painter.rect_filled(
+                                            gutter_painter.rect_filled(
                                                 egui::Rect::from_min_size(
                                                     egui::pos2(
-                                                        rect.left(),
+                                                        gutter_rect.left(),
                                                         text_top + row as f32 * line_height,
                                                     ),
-                                                    egui::vec2(rect.width(), line_height),
+                                                    egui::vec2(gutter_rect.width(), line_height),
                                                 ),
                                                 0.0,
                                                 active_line_color,
@@ -1576,14 +1813,16 @@ impl eframe::App for SublemonApp {
                                         }
                                     }
                                     let y = text_top + first_line_row as f32 * line_height;
-                                    painter.text(
-                                        egui::pos2(rect.right() - 8.0, y),
+                                    gutter_painter.text(
+                                        egui::pos2(gutter_rect.right() - 8.0, y),
                                         egui::Align2::RIGHT_TOP,
                                         line.to_string(),
-                                        egui::FontId::monospace(12.0),
-                                        number_color,
+                                        egui::FontId::monospace(11.0),
+                                        if line == self.cursor_line { active_number_color } else { number_color },
                                     );
                                 }
+
+                                // Editor
                                 ui.allocate_ui_with_layout(
                                     egui::vec2(editor_width, content_height),
                                     egui::Layout::top_down(egui::Align::Min),
@@ -1753,6 +1992,73 @@ impl eframe::App for SublemonApp {
                                     },
                                 );
                             });
+
+                            // Minimap
+                            if show_minimap {
+                                let (_, minimap_rect) =
+                                    ui.allocate_space(egui::vec2(minimap_width, content_height));
+                                let minimap_painter = ui.painter_at(minimap_rect);
+                                minimap_painter.rect_filled(minimap_rect, 0.0, colors.minimap);
+                                minimap_painter.rect_stroke(
+                                    minimap_rect,
+                                    0.0,
+                                    egui::Stroke::new(1.0, colors.minimap_border),
+                                    egui::StrokeKind::Outside,
+                                );
+
+                                // Draw minimap content - simple text representation
+                                let document = &self.documents[self.active_document];
+                                let text = &document.text;
+                                let line_count = metrics.line_count().max(1);
+                                let minimap_line_height = (content_height / line_count as f32).max(1.0);
+
+                                // Draw each line as a thin colored line
+                                let char_width = 2.0;
+                                let line_start_x = minimap_rect.left() + 4.0;
+                                let max_line_width = minimap_width - 8.0;
+
+                                for (line_idx, line) in text.lines().enumerate() {
+                                    let y = minimap_rect.top() + line_idx as f32 * minimap_line_height;
+                                    if y > minimap_rect.bottom() {
+                                        break;
+                                    }
+
+                                    // Simple syntax-aware coloring for minimap
+                                    let trimmed = line.trim_start();
+                                    let color = if trimmed.starts_with("//") || trimmed.starts_with("#") || trimmed.starts_with("/*") {
+                                        colors.foreground.gamma_multiply(0.3)
+                                    } else if trimmed.starts_with("fn ") || trimmed.starts_with("def ") || trimmed.starts_with("function ") {
+                                        colors.foreground.gamma_multiply(0.5)
+                                    } else if trimmed.starts_with("struct ") || trimmed.starts_with("class ") || trimmed.starts_with("enum ") || trimmed.starts_with("trait ") {
+                                        colors.foreground.gamma_multiply(0.5)
+                                    } else {
+                                        colors.foreground.gamma_multiply(0.25)
+                                    };
+
+                                    let line_width = (line.chars().count() as f32 * char_width).min(max_line_width);
+                                    if line_width > 1.0 {
+                                        minimap_painter.hline(
+                                            line_start_x..=line_start_x + line_width,
+                                            y,
+                                            egui::Stroke::new(1.0, color),
+                                        );
+                                    }
+                                }
+
+                                // Viewport indicator
+                                let viewport_top = (first_visible_row as f32 * line_height / content_height) * minimap_rect.height();
+                                let viewport_height = (ui.available_height() / content_height) * minimap_rect.height().max(1.0);
+                                let viewport_rect = egui::Rect::from_min_max(
+                                    egui::pos2(minimap_rect.left(), minimap_rect.top() + viewport_top),
+                                    egui::pos2(minimap_rect.right(), minimap_rect.top() + viewport_top + viewport_height),
+                                );
+                                minimap_painter.rect_stroke(
+                                    viewport_rect,
+                                    0.0,
+                                    egui::Stroke::new(1.0, colors.selection),
+                                    egui::StrokeKind::Outside,
+                                );
+                            }
                         }
                     });
             });
@@ -2452,9 +2758,8 @@ fn material_icon_png(name: &str) -> &'static [u8] {
 
 include!(concat!(env!("OUT_DIR"), "/material_icon_pngs.rs"));
 
-fn paint_disclosure(painter: &egui::Painter, rect: egui::Rect, expanded: bool) {
+fn paint_disclosure(painter: &egui::Painter, rect: egui::Rect, expanded: bool, color: egui::Color32) {
     let center = rect.center();
-    let color = egui::Color32::from_rgb(145, 157, 174);
     let points = if expanded {
         [
             egui::pos2(center.x - 3.0, center.y - 1.0),
@@ -2491,40 +2796,34 @@ fn apply_editor_style(context: &egui::Context, colors: ThemeColors) {
     visuals.extreme_bg_color = colors.editor;
     visuals.code_bg_color = colors.editor;
     visuals.faint_bg_color = if colors.is_light {
-        egui::Color32::from_rgb(232, 234, 238)
+        egui::Color32::from_rgb(238, 238, 238)
     } else {
-        egui::Color32::from_rgb(57, 62, 73)
+        egui::Color32::from_rgb(33, 33, 34)
     };
-    visuals.selection.bg_fill = if colors.is_light {
-        egui::Color32::from_rgb(194, 211, 239)
-    } else {
-        egui::Color32::from_rgb(70, 80, 94)
-    };
+    visuals.selection.bg_fill = colors.selection;
     visuals.selection.stroke.color = if colors.is_light {
         egui::Color32::from_rgb(72, 102, 150)
     } else {
-        egui::Color32::from_rgb(173, 186, 207)
+        egui::Color32::from_rgb(100, 150, 220)
     };
     visuals.widgets.noninteractive.bg_fill = colors.ui;
     visuals.widgets.inactive.bg_fill = colors.ui;
     visuals.widgets.inactive.fg_stroke.color = colors.foreground;
-    visuals.widgets.hovered.bg_fill = if colors.is_light {
-        egui::Color32::from_rgb(220, 225, 233)
-    } else {
-        egui::Color32::from_rgb(66, 67, 60)
-    };
+    visuals.widgets.hovered.bg_fill = colors.tab_hover;
     visuals.widgets.hovered.fg_stroke.color = colors.foreground;
-    visuals.widgets.active.bg_fill = if colors.is_light {
-        egui::Color32::from_rgb(205, 214, 229)
+    visuals.widgets.active.bg_fill = colors.selection;
+    visuals.widgets.active.fg_stroke.color = if colors.is_light {
+        egui::Color32::BLACK
     } else {
-        egui::Color32::from_rgb(81, 81, 72)
+        egui::Color32::WHITE
     };
-    visuals.widgets.active.fg_stroke.color = colors.foreground;
+    visuals.window_stroke = egui::Stroke::new(1.0, colors.border);
     context.set_visuals(visuals);
 
     context.style_mut_of(context.theme(), |style| {
-        style.spacing.item_spacing = egui::vec2(4.0, 3.0);
-        style.spacing.button_padding = egui::vec2(5.0, 3.0);
+        style.spacing.item_spacing = egui::vec2(8.0, 4.0);
+        style.spacing.button_padding = egui::vec2(8.0, 4.0);
+        style.spacing.menu_margin = egui::Margin::symmetric(8, 4);
         style.visuals.dark_mode = !colors.is_light;
     });
 }

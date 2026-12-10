@@ -75,9 +75,9 @@ pub fn layout_cached(
 
 fn foreground(light: bool) -> Color32 {
     if light {
-        Color32::from_rgb(45, 48, 55)
+        Color32::from_rgb(34, 34, 34)
     } else {
-        Color32::from_rgb(204, 205, 207)
+        Color32::from_rgb(248, 248, 242)
     }
 }
 
@@ -122,34 +122,39 @@ fn append_line(
     base: Color32,
 ) {
     let comment = if light {
-        Color32::from_rgb(99, 112, 132)
+        Color32::from_rgb(117, 113, 94)
     } else {
-        Color32::from_rgb(125, 147, 173)
+        Color32::from_rgb(117, 113, 94)
     };
     let string = if light {
-        Color32::from_rgb(151, 73, 39)
+        Color32::from_rgb(180, 90, 12)
     } else {
-        Color32::from_rgb(214, 157, 133)
+        Color32::from_rgb(230, 219, 116)
     };
     let keyword = if light {
         Color32::from_rgb(160, 55, 26)
     } else {
-        Color32::from_rgb(230, 153, 116)
+        Color32::from_rgb(249, 38, 114)
     };
     let number = if light {
         Color32::from_rgb(137, 88, 24)
     } else {
-        Color32::from_rgb(209, 163, 111)
+        Color32::from_rgb(174, 129, 255)
     };
-    let entity = if light {
+    let _entity = if light {
         Color32::from_rgb(39, 83, 139)
     } else {
-        Color32::from_rgb(178, 202, 235)
+        Color32::from_rgb(102, 217, 239)
     };
     let punctuation = if light {
         Color32::from_rgb(79, 88, 102)
     } else {
-        Color32::from_rgb(176, 187, 204)
+        Color32::from_rgb(248, 248, 242)
+    };
+    let function = if light {
+        Color32::from_rgb(66, 103, 178)
+    } else {
+        Color32::from_rgb(166, 226, 46)
     };
     let line_comment = if matches!(
         extension,
@@ -204,7 +209,7 @@ fn append_line(
             let color = if is_keyword(token, extension) {
                 keyword
             } else if chars.peek().is_some_and(|(_, next)| *next == '(') {
-                entity
+                function
             } else {
                 base
             };
