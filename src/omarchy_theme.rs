@@ -1,12 +1,10 @@
 use std::{
-    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     sync::{Arc, RwLock},
     time::{Duration, Instant},
 };
 
-use serde::Deserialize;
 
 /// Omarchy theme colors as defined in colors.toml
 #[derive(Debug, Clone, serde::Deserialize)]
@@ -92,12 +90,12 @@ impl SublemonTheme {
         // ANSI colors
         let red = parse_color(&colors.red).unwrap_or(egui::Color32::from_rgb(176, 80, 80));
         let yellow = parse_color(&colors.yellow).unwrap_or(egui::Color32::from_rgb(212, 175, 55));
-        let orange = parse_color(&colors.orange).unwrap_or(egui::Color32::from_rgb(197, 144, 67));
+        let _orange = parse_color(&colors.orange).unwrap_or(egui::Color32::from_rgb(197, 144, 67));
         let green = parse_color(&colors.green).unwrap_or(egui::Color32::from_rgb(106, 168, 79));
         let cyan = parse_color(&colors.cyan).unwrap_or(egui::Color32::from_rgb(138, 154, 171));
         let blue = parse_color(&colors.blue).unwrap_or(egui::Color32::from_rgb(90, 122, 168));
         let magenta = parse_color(&colors.magenta).unwrap_or(egui::Color32::from_rgb(176, 106, 168));
-        let brown = parse_color(&colors.brown).unwrap_or(egui::Color32::from_rgb(107, 79, 63));
+        let _brown = parse_color(&colors.brown).unwrap_or(egui::Color32::from_rgb(107, 79, 63));
 
         let bright_red = parse_color(&colors.bright_red).unwrap_or(egui::Color32::from_rgb(208, 112, 112));
         let bright_yellow = parse_color(&colors.bright_yellow).unwrap_or(egui::Color32::from_rgb(232, 197, 80));

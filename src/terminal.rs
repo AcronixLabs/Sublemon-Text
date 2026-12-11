@@ -240,7 +240,7 @@ impl Terminal {
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
 
-        let mut child = pty_pair.slave.spawn_command(cmd)
+        let _child = pty_pair.slave.spawn_command(cmd)
             .map_err(|e| io::Error::other(e))?;
 
         // Get writer to PTY
@@ -275,7 +275,7 @@ impl Terminal {
                 }
 
                 // Check for input to write
-                if let Ok(data) = input_rx.try_recv() {
+                if let Ok(_data) = input_rx.try_recv() {
                     // Would need writer access here
                 }
             }

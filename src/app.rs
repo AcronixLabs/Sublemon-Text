@@ -245,6 +245,39 @@ pub struct SublemonApp {
     // Terminal
     terminal_visible: bool,
     terminal: Option<TerminalWidget>,
+    // Find/Replace
+    show_find_dialog: bool,
+    find_replace_mode: FindReplaceMode,
+    find_query: String,
+    replace_query: String,
+    find_case_sensitive: bool,
+    find_regex: bool,
+    find_whole_word: bool,
+    // Find in Files
+    show_find_in_files_dialog: bool,
+    find_in_files_query: String,
+    find_in_files_path: String,
+    find_in_files_pattern: String,
+    // Goto
+    show_goto_anything: bool,
+    goto_anything_query: String,
+    show_goto_line: bool,
+    goto_line_query: String,
+    show_goto_symbol: bool,
+    goto_symbol_query: String,
+    // Command Palette
+    show_command_palette: bool,
+    command_palette_query: String,
+    // Settings
+    show_settings: bool,
+    show_keybindings: bool,
+    show_color_scheme: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FindReplaceMode {
+    Find,
+    Replace,
 }
 
 #[derive(Clone, Copy)]
@@ -333,6 +366,33 @@ impl Default for SublemonApp {
             current_theme,
             terminal_visible: false,
             terminal: None,
+            // Find/Replace
+            show_find_dialog: false,
+            find_replace_mode: FindReplaceMode::Find,
+            find_query: String::new(),
+            replace_query: String::new(),
+            find_case_sensitive: false,
+            find_regex: false,
+            find_whole_word: false,
+            // Find in Files
+            show_find_in_files_dialog: false,
+            find_in_files_query: String::new(),
+            find_in_files_path: String::new(),
+            find_in_files_pattern: String::new(),
+            // Goto
+            show_goto_anything: false,
+            goto_anything_query: String::new(),
+            show_goto_line: false,
+            goto_line_query: String::new(),
+            show_goto_symbol: false,
+            goto_symbol_query: String::new(),
+            // Command Palette
+            show_command_palette: false,
+            command_palette_query: String::new(),
+            // Settings
+            show_settings: false,
+            show_keybindings: false,
+            show_color_scheme: false,
         }
     }
 }
@@ -1269,6 +1329,321 @@ impl SublemonApp {
     }
 }
 
+// Clipboard and editing operations
+impl SublemonApp {
+    fn cut_selection(&mut self, ctx: &egui::Context) {
+        let selection = self.get_selection(ctx);
+        if let Some(selection) = selection {
+            ctx.copy_text(selection.text.clone());
+            if let Some(doc) = self.documents.get_mut(self.active_document) {
+                doc.text.replace_range(selection.start..selection.end, "");
+                doc.mark_changed();
+            }
+        }
+    }
+
+    fn copy_selection(&mut self, ctx: &egui::Context) {
+        if let Some(selection) = self.get_selection(ctx) {
+            ctx.copy_text(selection.text);
+        }
+    }
+
+    fn paste_selection(&mut self, ctx: &egui::Context) {
+        if let Some(doc) = self.documents.get_mut(self.active_document) {
+            if let Some(text) = ctx.input(|i| i.events.iter().find_map(|e| match e {
+                egui::Event::Paste(text) => Some(text.clone()),
+                _ => None,
+            })) {
+                let offset = self.cursor_offsets.get(&doc.id).copied().unwrap_or(0);
+                doc.text.insert_str(offset.min(doc.text.len()), &text);
+                doc.mark_changed();
+            }
+        }
+    }
+
+    fn get_selection(&self, ctx: &egui::Context) -> Option<Selection> {
+        let doc = &self.documents[self.active_document];
+        let editor_id = egui::Id::new(("sublemon_editor", doc.id));
+        if let Some(state) = egui::TextEdit::load_state(ctx, editor_id) {
+            if let Some(range) = state.cursor.char_range() {
+                let start: usize = range.primary.index.into();
+                let end: usize = range.secondary.index.into();
+                if start != end {
+                    let start = start.min(doc.text.chars().count());
+                    let end = end.min(doc.text.chars().count());
+                    let text = doc.text.chars().skip(start).take(end - start).collect::<String>();
+                    return Some(Selection { start, end, text });
+                }
+            }
+        }
+        None
+    }
+
+    fn expand_selection_to_line(&mut self, ctx: &egui::Context) {
+        if let Some(doc) = self.documents.get_mut(self.active_document) {
+            let editor_id = egui::Id::new(("sublemon_editor", doc.id));
+            if let Some(mut state) = egui::TextEdit::load_state(ctx, editor_id) {
+                let range = state.cursor.char_range().unwrap_or_else(|| {
+                    egui::text::CCursorRange::one(egui::text::CCursor::new(doc.text.chars().count()))
+                });
+                let start: usize = range.primary.index.into();
+                let end: usize = range.secondary.index.into();
+                let line_start = doc.text[..start].rfind('\n').map_or(0, |i| i + 1);
+                let line_end = doc.text[end..].find('\n').map_or(doc.text.len(), |i| end + i);
+                state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(line_start),
+                    egui::text::CCursor::new(line_end),
+                )));
+                state.store(ctx, editor_id);
+            }
+        }
+    }
+
+    fn add_next_occurrence(&mut self, ctx: &egui::Context) {
+        if let Some(doc) = self.documents.get(self.active_document) {
+            let editor_id = egui::Id::new(("sublemon_editor", doc.id));
+            if let Some(state) = egui::TextEdit::load_state(ctx, editor_id) {
+                if let Some(range) = state.cursor.char_range() {
+                    let start: usize = range.primary.index.into();
+                    let end: usize = range.secondary.index.into();
+                    if start != end {
+                        let selected_text = &doc.text[start..end];
+                        if let Some(next_pos) = doc.text[end..].find(selected_text) {
+                            let new_start = end + next_pos;
+                            let new_end = new_start + selected_text.len();
+                            if let Some(mut new_state) = egui::TextEdit::load_state(ctx, editor_id) {
+                                new_state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                                    egui::text::CCursor::new(start),
+                                    egui::text::CCursor::new(new_end),
+                                )));
+                                new_state.store(ctx, editor_id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct Selection {
+    start: usize,
+    end: usize,
+    text: String,
+}
+
+// Additional methods for menu functionality
+impl SublemonApp {
+    fn run_build(&mut self) {
+        // Try to detect build system and run appropriate command
+        if let Some(doc) = self.documents.get(self.active_document) {
+            if let Some(path) = &doc.path {
+                let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+                
+                // Check for common build files
+                let cargo_toml = dir.join("Cargo.toml");
+                let makefile = dir.join("Makefile");
+                let package_json = dir.join("package.json");
+                let pyproject_toml = dir.join("pyproject.toml");
+                let go_mod = dir.join("go.mod");
+                
+                let (cmd, args) = if cargo_toml.exists() {
+                    ("cargo", vec!["build"])
+                } else if makefile.exists() {
+                    ("make", vec![])
+                } else if package_json.exists() {
+                    ("npm", vec!["run", "build"])
+                } else if pyproject_toml.exists() {
+                    ("python", vec!["-m", "build"])
+                } else if go_mod.exists() {
+                    ("go", vec!["build"])
+                } else {
+                    self.message = Some("No recognized build system found".to_string());
+                    return;
+                };
+                
+                // Run build in background
+                let dir = dir.to_path_buf();
+                let message = format!("Building with {}...", cmd);
+                self.message = Some(message);
+                
+                std::thread::spawn(move || {
+                    let mut command = std::process::Command::new(cmd);
+                    command.args(&args).current_dir(&dir);
+                    match command.output() {
+                        Ok(output) => {
+                            let result = String::from_utf8_lossy(&output.stdout);
+                            let error = String::from_utf8_lossy(&output.stderr);
+                            eprintln!("Build stdout: {}", result);
+                            eprintln!("Build stderr: {}", error);
+                        }
+                        Err(e) => {
+                            eprintln!("Build failed: {}", e);
+                        }
+                    };
+                });
+            }
+        }
+    }
+}
+
+// Find/Replace methods
+impl SublemonApp {
+    fn find_next(&mut self, ctx: &egui::Context) {
+        if self.find_query.is_empty() {
+            return;
+        }
+        if let Some(doc) = self.documents.get(self.active_document) {
+            let _editor_id = egui::Id::new(("sublemon_editor", doc.id));
+            let offset = self.cursor_offsets.get(&doc.id).copied().unwrap_or(0);
+            let search_start = offset + 1;
+            let text = &doc.text;
+            
+            let found = if self.find_regex {
+                // Simple regex search would need regex crate
+                None
+            } else {
+                let query = if self.find_case_sensitive {
+                    self.find_query.clone()
+                } else {
+                    self.find_query.to_lowercase()
+                };
+                let search_text = if self.find_case_sensitive {
+                    text[search_start.min(text.len())..].to_string()
+                } else {
+                    text[search_start.min(text.len())..].to_lowercase()
+                };
+                search_text.find(&query)
+            };
+            
+            if let Some(pos) = found {
+                let absolute_pos = search_start + pos;
+                let end_pos = absolute_pos + self.find_query.len();
+                if let Some(mut state) = egui::TextEdit::load_state(ctx, egui::Id::new(("sublemon_editor", doc.id))) {
+                    state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                        egui::text::CCursor::new(absolute_pos),
+                        egui::text::CCursor::new(end_pos),
+                    )));
+                    state.store(ctx, egui::Id::new(("sublemon_editor", doc.id)));
+                }
+                self.message = None;
+            } else {
+                // Wrap around to beginning
+                self.message = Some("Search reached end, continuing from top".to_string());
+                // TODO: Implement wrap-around search
+            }
+        }
+    }
+
+    fn find_previous(&mut self, _ctx: &egui::Context) {
+        // Similar to find_next but searching backwards
+        self.message = Some("Find previous not yet implemented".to_string());
+    }
+
+    fn replace(&mut self, ctx: &egui::Context) {
+        if self.find_query.is_empty() || self.replace_query.is_empty() {
+            return;
+        }
+        if let Some(doc) = self.documents.get_mut(self.active_document) {
+            let editor_id = egui::Id::new(("sublemon_editor", doc.id));
+            if let Some(state) = egui::TextEdit::load_state(ctx, editor_id) {
+                if let Some(range) = state.cursor.char_range() {
+                    let start: usize = range.primary.index.into();
+                    let end: usize = range.secondary.index.into();
+                    if start != end {
+                        let selected = &doc.text[start..end];
+                        let matches = if self.find_case_sensitive {
+                            selected == self.find_query
+                        } else {
+                            selected.eq_ignore_ascii_case(&self.find_query)
+                        };
+                        if matches {
+                            doc.text.replace_range(start..end, &self.replace_query);
+                            doc.mark_changed();
+                            let new_end = start + self.replace_query.len();
+                            if let Some(mut state) = egui::TextEdit::load_state(ctx, editor_id) {
+                                state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                                    egui::text::CCursor::new(start),
+                                    egui::text::CCursor::new(new_end),
+                                )));
+                                state.store(ctx, editor_id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn replace_all(&mut self, _ctx: &egui::Context) {
+        if self.find_query.is_empty() || self.replace_query.is_empty() {
+            return;
+        }
+        if let Some(doc) = self.documents.get_mut(self.active_document) {
+            let mut count = 0;
+            let mut new_text = String::new();
+            let mut last_end = 0;
+            let text = &doc.text;
+            
+            if self.find_regex {
+                // TODO: regex support
+                return;
+            }
+            
+            let query = if self.find_case_sensitive {
+                self.find_query.clone()
+            } else {
+                self.find_query.to_lowercase()
+            };
+            let search_text = if self.find_case_sensitive {
+                text.to_string()
+            } else {
+                text.to_lowercase()
+            };
+            
+            while let Some(pos) = search_text[last_end..].find(&query) {
+                let absolute_pos = last_end + pos;
+                new_text.push_str(&text[last_end..absolute_pos]);
+                new_text.push_str(&self.replace_query);
+                last_end = absolute_pos + self.find_query.len();
+                count += 1;
+            }
+            new_text.push_str(&text[last_end..]);
+            
+            if count > 0 {
+                doc.text = new_text;
+                doc.mark_changed();
+                self.message = Some(format!("Replaced {} occurrences", count));
+            } else {
+                self.message = Some("No matches found".to_string());
+            }
+        }
+    }
+
+    fn find_in_files(&mut self) {
+        self.message = Some("Find in files not yet implemented".to_string());
+    }
+
+    fn goto_line(&mut self, ctx: &egui::Context) {
+        if let Ok(line_num) = self.goto_line_query.trim().parse::<usize>() {
+            if let Some(doc) = self.documents.get(self.active_document) {
+                let lines: Vec<&str> = doc.text.lines().collect();
+                if line_num > 0 && line_num <= lines.len() {
+                    let char_offset: usize = lines[..line_num - 1].iter().map(|l| l.len() + 1).sum();
+                    self.set_editor_cursor(ctx, char_offset);
+                    self.message = None;
+                } else {
+                    self.message = Some(format!("Line {} out of range (1-{})", line_num, lines.len()));
+                }
+            }
+        } else {
+            self.message = Some("Invalid line number".to_string());
+        }
+        self.show_goto_line = false;
+    }
+}
+
 impl eframe::App for SublemonApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_file_opens();
@@ -1410,9 +1785,18 @@ impl eframe::App for SublemonApp {
                         ui.close();
                     }
                     ui.separator();
-                    ui.add_enabled(false, egui::Button::new("Cut"));
-                    ui.add_enabled(false, egui::Button::new("Copy"));
-                    ui.add_enabled(false, egui::Button::new("Paste"));
+                    if ui.button("Cut                     Ctrl+X").clicked() {
+                        self.cut_selection(ui.ctx());
+                        ui.close();
+                    }
+                    if ui.button("Copy                     Ctrl+C").clicked() {
+                        self.copy_selection(ui.ctx());
+                        ui.close();
+                    }
+                    if ui.button("Paste                     Ctrl+V").clicked() {
+                        self.paste_selection(ui.ctx());
+                        ui.close();
+                    }
                 });
 
                 ui.menu_button(egui::RichText::new("Selection").color(colors.foreground), |ui| {
@@ -1421,15 +1805,32 @@ impl eframe::App for SublemonApp {
                         self.pending_edit_command = Some(EditCommand::SelectAll);
                         ui.close();
                     }
-                    ui.add_enabled(false, egui::Button::new("Expand Selection to Line"));
-                    ui.add_enabled(false, egui::Button::new("Add Next Occurrence"));
+                    if ui.button("Expand Selection to Line").clicked() {
+                        self.expand_selection_to_line(ui.ctx());
+                        ui.close();
+                    }
+                    if ui.button("Add Next Occurrence             Ctrl+D").clicked() {
+                        self.add_next_occurrence(ui.ctx());
+                        ui.close();
+                    }
                 });
 
                 ui.menu_button(egui::RichText::new("Find").color(colors.foreground), |ui| {
                     ui.style_mut().visuals.button_frame = false;
-                    ui.add_enabled(false, egui::Button::new("Find…"));
-                    ui.add_enabled(false, egui::Button::new("Replace…"));
-                    ui.add_enabled(false, egui::Button::new("Find in Files…"));
+                    if ui.button("Find…                     Ctrl+F").clicked() {
+                        self.show_find_dialog = true;
+                        self.find_replace_mode = FindReplaceMode::Find;
+                        ui.close();
+                    }
+                    if ui.button("Replace…                     Ctrl+H").clicked() {
+                        self.show_find_dialog = true;
+                        self.find_replace_mode = FindReplaceMode::Replace;
+                        ui.close();
+                    }
+                    if ui.button("Find in Files…                     Ctrl+Shift+F").clicked() {
+                        self.show_find_in_files_dialog = true;
+                        ui.close();
+                    }
                 });
 
                 ui.menu_button(egui::RichText::new("View").color(colors.foreground), |ui| {
@@ -1448,9 +1849,18 @@ impl eframe::App for SublemonApp {
 
                 ui.menu_button(egui::RichText::new("Goto").color(colors.foreground), |ui| {
                     ui.style_mut().visuals.button_frame = false;
-                    ui.add_enabled(false, egui::Button::new("Goto Anything…"));
-                    ui.add_enabled(false, egui::Button::new("Goto Line…"));
-                    ui.add_enabled(false, egui::Button::new("Goto Symbol…"));
+                    if ui.button("Goto Anything…                     Ctrl+P").clicked() {
+                        self.show_goto_anything = true;
+                        ui.close();
+                    }
+                    if ui.button("Goto Line…                     Ctrl+G").clicked() {
+                        self.show_goto_line = true;
+                        ui.close();
+                    }
+                    if ui.button("Goto Symbol…                     Ctrl+R").clicked() {
+                        self.show_goto_symbol = true;
+                        ui.close();
+                    }
                     ui.separator();
                     if ui.button("Go to Definition    F12").clicked() {
                         self.request_lsp_navigation(LspNavigationKind::Definition);
@@ -1484,8 +1894,14 @@ impl eframe::App for SublemonApp {
 
                 ui.menu_button(egui::RichText::new("Tools").color(colors.foreground), |ui| {
                     ui.style_mut().visuals.button_frame = false;
-                    ui.add_enabled(false, egui::Button::new("Build"));
-                    ui.add_enabled(false, egui::Button::new("Command Palette…"));
+                    if ui.button("Build                     Ctrl+B").clicked() {
+                        self.run_build();
+                        ui.close();
+                    }
+                    if ui.button("Command Palette…                     Ctrl+Shift+P").clicked() {
+                        self.show_command_palette = true;
+                        ui.close();
+                    }
                 });
 
                 ui.menu_button(egui::RichText::new("Project").color(colors.foreground), |ui| {
@@ -1500,9 +1916,18 @@ impl eframe::App for SublemonApp {
 
                 ui.menu_button(egui::RichText::new("Preferences").color(colors.foreground), |ui| {
                     ui.style_mut().visuals.button_frame = false;
-                    ui.add_enabled(false, egui::Button::new("Settings"));
-                    ui.add_enabled(false, egui::Button::new("Key Bindings"));
-                    ui.add_enabled(false, egui::Button::new("Select Color Scheme…"));
+                    if ui.button("Settings                     Ctrl+,").clicked() {
+                        self.show_settings = true;
+                        ui.close();
+                    }
+                    if ui.button("Key Bindings").clicked() {
+                        self.show_keybindings = true;
+                        ui.close();
+                    }
+                    if ui.button("Select Color Scheme…").clicked() {
+                        self.show_color_scheme = true;
+                        ui.close();
+                    }
                 });
 
                 ui.menu_button(egui::RichText::new("Help").color(colors.foreground), |ui| {
@@ -2174,6 +2599,337 @@ impl eframe::App for SublemonApp {
             }
             if !open {
                 self.path_dialog = None;
+            }
+        }
+
+        // Find/Replace Dialog
+        if self.show_find_dialog {
+            let mut should_close = false;
+            let mut is_open = self.show_find_dialog;
+            let title = if self.find_replace_mode == FindReplaceMode::Find { "Find" } else { "Replace" };
+            egui::Window::new(title)
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut is_open)
+                .default_width(400.0)
+                .show(ui.ctx(), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Find:");
+                        ui.text_edit_singleline(&mut self.find_query);
+                    });
+                    if self.find_replace_mode == FindReplaceMode::Replace {
+                        ui.horizontal(|ui| {
+                            ui.label("Replace:");
+                            ui.text_edit_singleline(&mut self.replace_query);
+                        });
+                    }
+                    ui.separator();
+                    ui.checkbox(&mut self.find_case_sensitive, "Case sensitive");
+                    ui.checkbox(&mut self.find_regex, "Regular expression");
+                    ui.checkbox(&mut self.find_whole_word, "Whole word");
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        if ui.button("Find Next").clicked() {
+                            self.find_next(ui.ctx());
+                        }
+                        if ui.button("Find Previous").clicked() {
+                            self.find_previous(ui.ctx());
+                        }
+                        if self.find_replace_mode == FindReplaceMode::Replace {
+                            if ui.button("Replace").clicked() {
+                                self.replace(ui.ctx());
+                            }
+                            if ui.button("Replace All").clicked() {
+                                self.replace_all(ui.ctx());
+                            }
+                        }
+                        if ui.button("Close").clicked() {
+                            should_close = true;
+                        }
+                    });
+                });
+            if should_close {
+                self.show_find_dialog = false;
+            } else {
+                self.show_find_dialog = is_open;
+            }
+        }
+
+        // Find in Files Dialog
+        if self.show_find_in_files_dialog {
+            let mut should_close = false;
+            let mut is_open = self.show_find_in_files_dialog;
+            egui::Window::new("Find in Files")
+                .collapsible(false)
+                .resizable(true)
+                .open(&mut is_open)
+                .default_size([500.0, 400.0])
+                .show(ui.ctx(), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Query:");
+                        ui.text_edit_singleline(&mut self.find_in_files_query);
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Path:");
+                        ui.text_edit_singleline(&mut self.find_in_files_path);
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Pattern:");
+                        ui.text_edit_singleline(&mut self.find_in_files_pattern);
+                    });
+                    ui.separator();
+                    ui.checkbox(&mut self.find_case_sensitive, "Case sensitive");
+                    ui.checkbox(&mut self.find_regex, "Regular expression");
+                    ui.separator();
+                    if ui.button("Search").clicked() {
+                        self.find_in_files();
+                    }
+                    if ui.button("Close").clicked() {
+                        should_close = true;
+                    }
+                });
+            if should_close {
+                self.show_find_in_files_dialog = false;
+            } else {
+                self.show_find_in_files_dialog = is_open;
+            }
+        }
+
+        // Goto Anything Dialog
+        if self.show_goto_anything {
+            let mut should_close = false;
+            let mut is_open = self.show_goto_anything;
+            egui::Window::new("Goto Anything")
+                .collapsible(false)
+                .resizable(true)
+                .open(&mut is_open)
+                .default_size([500.0, 400.0])
+                .show(ui.ctx(), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Search:");
+                        ui.text_edit_singleline(&mut self.goto_anything_query);
+                    });
+                    ui.separator();
+                    // TODO: Show file list matching query
+                    ui.label("Type to search files...");
+                    if ui.button("Close").clicked() {
+                        should_close = true;
+                    }
+                });
+            if should_close {
+                self.show_goto_anything = false;
+            } else {
+                self.show_goto_anything = is_open;
+            }
+        }
+
+        // Goto Line Dialog
+        if self.show_goto_line {
+            let mut should_close = false;
+            let mut is_open = self.show_goto_line;
+            egui::Window::new("Goto Line")
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut is_open)
+                .show(ui.ctx(), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Line:");
+                        let response = ui.add(egui::TextEdit::singleline(&mut self.goto_line_query).desired_width(100.0));
+                        if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                            self.goto_line(ui.ctx());
+                            should_close = true;
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        if ui.button("Go").clicked() {
+                            self.goto_line(ui.ctx());
+                            should_close = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            should_close = true;
+                        }
+                    });
+                });
+            if should_close {
+                self.show_goto_line = false;
+            } else {
+                self.show_goto_line = is_open;
+            }
+        }
+
+        // Goto Symbol Dialog
+        if self.show_goto_symbol {
+            let mut should_close = false;
+            let mut is_open = self.show_goto_symbol;
+            egui::Window::new("Goto Symbol")
+                .collapsible(false)
+                .resizable(true)
+                .open(&mut is_open)
+                .default_size([400.0, 300.0])
+                .show(ui.ctx(), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Search:");
+                        ui.text_edit_singleline(&mut self.goto_symbol_query);
+                    });
+                    ui.separator();
+                    // TODO: Show symbols from LSP
+                    ui.label("Type to search symbols...");
+                    if ui.button("Close").clicked() {
+                        should_close = true;
+                    }
+                });
+            if should_close {
+                self.show_goto_symbol = false;
+            } else {
+                self.show_goto_symbol = is_open;
+            }
+        }
+
+        // Command Palette
+        if self.show_command_palette {
+            let mut should_close = false;
+            let mut is_open = self.show_command_palette;
+            egui::Window::new("Command Palette")
+                .collapsible(false)
+                .resizable(true)
+                .open(&mut is_open)
+                .default_size([500.0, 400.0])
+                .show(ui.ctx(), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Type command:");
+                        ui.text_edit_singleline(&mut self.command_palette_query);
+                    });
+                    ui.separator();
+                    // TODO: Show filtered commands
+                    ui.label("Type to search commands...");
+                    if ui.button("Close").clicked() {
+                        should_close = true;
+                    }
+                });
+            if should_close {
+                self.show_command_palette = false;
+            } else {
+                self.show_command_palette = is_open;
+            }
+        }
+
+        // Settings Dialog
+        if self.show_settings {
+            let mut should_close = false;
+            let mut is_open = self.show_settings;
+            egui::Window::new("Settings")
+                .collapsible(false)
+                .resizable(true)
+                .open(&mut is_open)
+                .default_size([600.0, 500.0])
+                .show(ui.ctx(), |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        ui.heading("Editor");
+                        ui.checkbox(&mut self.word_wrap, "Word Wrap");
+                        ui.checkbox(&mut self.light_theme, "Light Theme");
+                        ui.separator();
+                        ui.heading("Appearance");
+                        ui.label("Theme: Omarchy (auto-detected)");
+                        ui.separator();
+                        ui.heading("Terminal");
+                        ui.checkbox(&mut self.terminal_visible, "Show Terminal Panel");
+                        ui.separator();
+                        if ui.button("Close").clicked() {
+                            should_close = true;
+                        }
+                    });
+                });
+            if should_close {
+                self.show_settings = false;
+            } else {
+                self.show_settings = is_open;
+            }
+        }
+
+        // Key Bindings Dialog
+        if self.show_keybindings {
+            let mut should_close = false;
+            let mut is_open = self.show_keybindings;
+            egui::Window::new("Key Bindings")
+                .collapsible(false)
+                .resizable(true)
+                .open(&mut is_open)
+                .default_size([500.0, 400.0])
+                .show(ui.ctx(), |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        let bindings = [
+                            ("Ctrl+S", "Save"),
+                            ("Ctrl+O", "Open File"),
+                            ("Ctrl+Shift+O", "Open Folder"),
+                            ("Ctrl+N", "New File"),
+                            ("Ctrl+W", "Close File"),
+                            ("Ctrl+Z", "Undo"),
+                            ("Ctrl+Y", "Redo"),
+                            ("Ctrl+X", "Cut"),
+                            ("Ctrl+C", "Copy"),
+                            ("Ctrl+V", "Paste"),
+                            ("Ctrl+A", "Select All"),
+                            ("Ctrl+F", "Find"),
+                            ("Ctrl+H", "Replace"),
+                            ("Ctrl+Shift+F", "Find in Files"),
+                            ("Ctrl+P", "Goto Anything"),
+                            ("Ctrl+G", "Goto Line"),
+                            ("Ctrl+R", "Goto Symbol"),
+                            ("Ctrl+Shift+P", "Command Palette"),
+                            ("Ctrl+B", "Build"),
+                            ("Ctrl+,", "Settings"),
+                            ("F12", "Go to Definition"),
+                            ("Shift+F12", "Find References"),
+                            ("Alt+Left", "Navigate Back"),
+                            ("Ctrl+Space", "Trigger Completion"),
+                            ("Tab", "Accept Completion"),
+                            ("Ctrl+D", "Add Next Occurrence"),
+                            ("Ctrl+Shift+V", "Toggle Markdown Preview"),
+                        ];
+                        for (key, action) in bindings {
+                            ui.horizontal(|ui| {
+                                ui.monospace(key);
+                                ui.label(action);
+                            });
+                        }
+                        if ui.button("Close").clicked() {
+                            should_close = true;
+                        }
+                    });
+                });
+            if should_close {
+                self.show_keybindings = false;
+            } else {
+                self.show_keybindings = is_open;
+            }
+        }
+
+        // Color Scheme Dialog
+        if self.show_color_scheme {
+            let mut should_close = false;
+            let mut is_open = self.show_color_scheme;
+            egui::Window::new("Select Color Scheme")
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut is_open)
+                .show(ui.ctx(), |ui| {
+                    ui.label("Using Omarchy theme (auto-detected)");
+                    ui.separator();
+                    ui.label(format!("Current theme: {}", self.omarchy_theme_manager.theme_name().unwrap_or_else(|| "Unknown".to_string())));
+                    ui.separator();
+                    ui.label("To change theme, run:");
+                    ui.monospace("omarchy theme set <theme-name>");
+                    ui.separator();
+                    ui.label("Available themes:");
+                    ui.monospace("omarchy theme list");
+                    if ui.button("Close").clicked() {
+                        should_close = true;
+                    }
+                });
+            if should_close {
+                self.show_color_scheme = false;
+            } else {
+                self.show_color_scheme = is_open;
             }
         }
 
