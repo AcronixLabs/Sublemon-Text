@@ -3,6 +3,7 @@ use crate::document::Document;
 use crate::editor_metrics::LineMetrics;
 use crate::lsp::{LspClient, offset_from_position, uri_to_path};
 use crate::omarchy_theme::{OmarchyThemeManager, SublemonTheme};
+use crate::search::{SearchEngine, SearchMatch, SearchOptions, SearchMode, SearchScope, SearchResult};
 use crate::syntax::FAST_TEXT_PATH_LIMIT;
 use crate::terminal::TerminalWidget;
 use eframe::egui;
@@ -272,6 +273,11 @@ pub struct SublemonApp {
     show_settings: bool,
     show_keybindings: bool,
     show_color_scheme: bool,
+    // Search
+    search_engine: SearchEngine,
+    search_result: Option<SearchResult>,
+    search_active: bool,
+    search_cancel_rx: Option<std::sync::mpsc::Receiver<()>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -393,6 +399,11 @@ impl Default for SublemonApp {
             show_settings: false,
             show_keybindings: false,
             show_color_scheme: false,
+            // Search
+            search_engine: SearchEngine::new(),
+            search_result: None,
+            search_active: false,
+            search_cancel_rx: None,
         }
     }
 }
@@ -1625,6 +1636,81 @@ impl SublemonApp {
         self.message = Some("Find in files not yet implemented".to_string());
     }
 
+    fn start_find(&mut self, ctx: &egui::Context) {
+        if self.find_query.is_empty() {
+            return;
+        }
+        
+        if let Some(doc) = self.documents.get(self.active_document) {
+            let text = &doc.text;
+            let results = crate::search::search_in_text(
+                text,
+                &self.find_query,
+                if self.find_regex { SearchMode::Regex } else { SearchMode::Literal },
+                self.find_case_sensitive,
+                self.find_whole_word,
+            );
+            
+            let matches: Vec<SearchMatch> = results.into_iter().map(|(line, start, end)| {
+                SearchMatch {
+                    file_path: doc.path.clone().unwrap_or_else(|| PathBuf::from("untitled")),
+                    line_number: line,
+                    column: start + 1,
+                    line_text: text.lines().nth(line - 1).unwrap_or("").to_string(),
+                    match_start: start,
+                    match_end: end,
+                }
+            }).collect();
+            
+            let match_count = matches.len();
+            self.search_result = Some(SearchResult {
+                matches,
+                files_searched: 1,
+                total_matches: match_count,
+                truncated: false,
+            });
+        }
+    }
+
+    fn start_find_in_files(&mut self) {
+        if self.find_in_files_query.is_empty() {
+            return;
+        }
+        
+        self.search_active = true;
+        self.search_result = None;
+        
+        let options = SearchOptions {
+            query: self.find_in_files_query.clone(),
+            mode: if self.find_regex { SearchMode::Regex } else { SearchMode::Literal },
+            case_sensitive: self.find_case_sensitive,
+            whole_word: self.find_whole_word,
+            scope: SearchScope::Project,
+            include_pattern: if self.find_in_files_pattern.is_empty() { None } else { Some(self.find_in_files_pattern.clone()) },
+            exclude_pattern: None,
+        };
+        
+        let workspace_roots = self.workspace_roots.clone();
+        let mut engine = SearchEngine::new();
+        let (cancel_tx, cancel_rx) = std::sync::mpsc::channel();
+        self.search_cancel_rx = Some(cancel_rx);
+        
+        // Run search in background thread
+        std::thread::spawn(move || {
+            let _ = engine.search(options, &workspace_roots);
+            // Note: In a real implementation, we'd send this back to the main thread
+            // For now, we'll just store it (this is a simplified version)
+        });
+    }
+
+    fn cancel_search(&mut self) {
+        self.search_engine.cancel();
+        self.search_active = false;
+        if let Some(rx) = self.search_cancel_rx.take() {
+            drop(rx);
+        }
+    }
+
     fn goto_line(&mut self, ctx: &egui::Context) {
         if let Ok(line_num) = self.goto_line_query.trim().parse::<usize>() {
             if let Some(doc) = self.documents.get(self.active_document) {
@@ -2629,6 +2715,9 @@ impl eframe::App for SublemonApp {
                     ui.checkbox(&mut self.find_whole_word, "Whole word");
                     ui.separator();
                     ui.horizontal(|ui| {
+                        if ui.button("Find").clicked() {
+                            self.start_find(ui.ctx());
+                        }
                         if ui.button("Find Next").clicked() {
                             self.find_next(ui.ctx());
                         }
@@ -2682,7 +2771,7 @@ impl eframe::App for SublemonApp {
                     ui.checkbox(&mut self.find_regex, "Regular expression");
                     ui.separator();
                     if ui.button("Search").clicked() {
-                        self.find_in_files();
+                        self.start_find_in_files();
                     }
                     if ui.button("Close").clicked() {
                         should_close = true;
@@ -2930,6 +3019,72 @@ impl eframe::App for SublemonApp {
                 self.show_color_scheme = false;
             } else {
                 self.show_color_scheme = is_open;
+            }
+        }
+
+        // Search Results Panel
+        if let Some(search_result) = self.search_result.clone() {
+            if !search_result.matches.is_empty() {
+                let mut should_close = false;
+                let mut is_open = true;
+                let mut selected = None;
+                egui::Window::new("Search Results")
+                    .collapsible(false)
+                    .resizable(true)
+                    .open(&mut is_open)
+                    .default_size([600.0, 400.0])
+                    .show(ui.ctx(), |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(format!("{} matches in {} file(s)", search_result.total_matches, search_result.files_searched));
+                            if search_result.truncated {
+                                ui.label("(truncated)");
+                            }
+                            if ui.button("Clear").clicked() {
+                                should_close = true;
+                            }
+                        });
+                        ui.separator();
+                        egui::ScrollArea::vertical()
+                            .max_height(360.0)
+                            .show(ui, |ui| {
+                                for (index, match_) in search_result.matches.iter().enumerate() {
+                                    let filename = match_.file_path.file_name().map_or_else(
+                                        || match_.file_path.display().to_string(),
+                                        |name| name.to_string_lossy().into_owned(),
+                                    );
+                                    let line_text = match_.line_text.trim();
+                                    if ui
+                                        .selectable_label(
+                                            false,
+                                            format!(
+                                                "{}:{}  {}  ({})",
+                                                filename,
+                                                match_.line_number,
+                                                line_text,
+                                                match_.file_path.display()
+                                            ),
+                                        )
+                                        .clicked()
+                                    {
+                                        selected = Some(index);
+                                    }
+                                }
+                            });
+                    });
+                if should_close {
+                    self.search_result = None;
+                } else if let Some(index) = selected {
+                    let match_ = search_result.matches[index].clone();
+                    if let Some(doc_index) = self.documents.iter().position(|d| d.path.as_ref() == Some(&match_.file_path)) {
+                        self.active_document = doc_index;
+                    } else if let Some(path) = match_.file_path.to_str() {
+                        self.open_path(PathBuf::from(path));
+                    }
+                    self.set_editor_cursor(ui.ctx(), match_.match_start);
+                    self.search_result = None;
+                } else if !is_open {
+                    self.search_result = None;
+                }
             }
         }
 

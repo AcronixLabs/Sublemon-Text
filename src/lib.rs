@@ -7,6 +7,7 @@ mod editor_metrics;
 mod lsp;
 mod lsp_server;
 mod omarchy_theme;
+mod search;
 mod syntax;
 mod terminal;
 
